@@ -23,6 +23,7 @@ echo "[smoke] build + start: docker compose up -d --build"
 docker compose up -d --build
 
 echo "[smoke] running assertions"
+export BASE="${BASE:-http://127.0.0.1:${APP_PORT:-8080}}"
 set +e
 python3 smoke_test.py
 STATUS=$?

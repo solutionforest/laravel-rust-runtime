@@ -23,6 +23,10 @@ jobs:
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LABELS || '["self-hosted","linux"]') }}
     timeout-minutes: 45
 
+    # Off-default host port so CI does not collide with anything already on 8080.
+    env:
+      APP_PORT: "18080"
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4

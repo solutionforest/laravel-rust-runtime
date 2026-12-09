@@ -43,6 +43,7 @@ binary, so it needs network access.
 cd laravel-rust-poc
 docker compose up --build
 # or: ./run.sh
+# port 8080 busy? APP_PORT=18080 docker compose up --build
 ```
 
 Then open <http://localhost:8080>.
