@@ -1,0 +1,22 @@
+{
+  "packaging": "engine + external bundle (Rust supervisor + static PHP + app.zip)",
+  "laravel": "12.76.0",
+  "php": {
+    "version": "8.3.32",
+    "build": "static-php-cli common prebuilt, NTS, statically linked",
+    "extensions": [
+      "bcmath", "ctype", "curl", "dom", "fileinfo", "filter", "gd",
+      "mbstring", "mysqlnd", "openssl", "pcntl", "pdo", "pdo_mysql",
+      "phar", "posix", "redis", "session", "sockets", "tokenizer",
+      "xml", "xmlreader", "xmlwriter", "zip", "zlib"
+    ]
+  },
+  "targets": {
+    "linux/arm64": "php-8.3.32-cli-linux-aarch64.tar.gz",
+    "linux/amd64": "php-8.3.32-cli-linux-x86_64.tar.gz"
+  },
+  "ipc": "unix domain socket, 4-byte big-endian length prefix + UTF-8 JSON, base64 bodies",
+  "queue": "native php artisan queue:work redis, supervised and restarted by Rust",
+  "schedule": "Rust wall-clock minute ticker -> native php artisan schedule:run",
+  "web": "Rust HTTP server -> unix socket IPC -> warm PHP Laravel HTTP kernel worker"
+}

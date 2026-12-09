@@ -1,0 +1,12 @@
+/dist/
+/demo-app/vendor/
+/demo-app/.env
+/demo-app/database/database.sqlite
+/demo-app/bootstrap/cache/*.php
+/demo-app/.phpunit.result.cache
+/demo-app/storage/logs/*
+/demo-app/storage/framework/cache/data/*
+/demo-app/storage/framework/sessions/*
+/demo-app/storage/framework/views/*
+/supervisor/target/
+**/.DS_Store

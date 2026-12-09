@@ -1,0 +1,51 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: demo-root
+      MYSQL_DATABASE: demo
+      MYSQL_USER: demo
+      MYSQL_PASSWORD: demo
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pdemo-root"]
+      interval: 4s
+      timeout: 4s
+      retries: 30
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build:
+      context: .
+      dockerfile: packaging/Dockerfile
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      APP_ENV_FILE: /config/app.env
+      HTTP_LISTEN: 0.0.0.0:8080
+      RUN_MIGRATIONS: "true"
+      SCHEDULE_ENABLED: "true"
+      QUEUE_CONNECTION: redis
+      QUEUE_NAME: default
+      QUEUE_TRIES: "3"
+    volumes:
+      - ./demo.env:/config/app.env:ro
+      - app-state:/data
+
+volumes:
+  mysql-data:
+  app-state:

@@ -1,0 +1,212 @@
+mod config;
+mod ipc;
+mod release;
+mod scheduler;
+mod supervise;
+mod web;
+
+use std::fs;
+use std::net::SocketAddr;
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+use anyhow::{bail, Context, Result};
+use tokio::net::UnixListener;
+use tokio::sync::Mutex;
+use tokio::time::sleep;
+
+use config::Config;
+use release::ReleaseInfo;
+use supervise::{log, Registry};
+
+fn prepare_dirs(cfg: &Config) -> Result<()> {
+    let storage = cfg.storage_dir();
+
+    for directory in [
+        cfg.state_dir.clone(),
+        cfg.releases_dir(),
+        cfg.runtime_dir(),
+        storage.join("app").join("public"),
+        storage.join("framework").join("cache").join("data"),
+        storage.join("framework").join("sessions"),
+        storage.join("framework").join("views"),
+        storage.join("logs"),
+    ] {
+        fs::create_dir_all(&directory)
+            .with_context(|| format!("creating {}", directory.display()))?;
+    }
+
+    Ok(())
+}
+
+async fn accept_loop(
+    listener: UnixListener,
+    conn: Arc<Mutex<Option<tokio::net::UnixStream>>>,
+    shutdown: Arc<AtomicBool>,
+) {
+    loop {
+        tokio::select! {
+            accepted = listener.accept() => {
+                match accepted {
+                    Ok((stream, _)) => {
+                        log("web: PHP web worker connected over unix socket");
+                        *conn.lock().await = Some(stream);
+                    }
+                    Err(error) => {
+                        log(format!("web: accept error: {error}"));
+                        sleep(Duration::from_millis(200)).await;
+                    }
+                }
+            }
+            _ = sleep(Duration::from_millis(500)) => {
+                if shutdown.load(Ordering::SeqCst) {
+                    break;
+                }
+            }
+        }
+    }
+}
+
+async fn wait_for_signal() {
+    use tokio::signal::unix::{signal, SignalKind};
+
+    let mut terminate = signal(SignalKind::terminate()).expect("install SIGTERM handler");
+    let mut interrupt = signal(SignalKind::interrupt()).expect("install SIGINT handler");
+
+    tokio::select! {
+        _ = terminate.recv() => {}
+        _ = interrupt.recv() => {}
+    }
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    let cfg = Arc::new(Config::from_env()?);
+
+    log(format!(
+        "starting: php={} zip={} state={} env_file={}",
+        cfg.php_bin.display(),
+        cfg.app_zip.display(),
+        cfg.state_dir.display(),
+        cfg.app_env_file.display()
+    ));
+    log(format!(
+        "target: arch={} expected_php={} queue={}({}) schedule={}",
+        std::env::consts::ARCH,
+        cfg.expected_php,
+        cfg.queue_connection,
+        cfg.queue_name,
+        cfg.schedule_enabled
+    ));
+
+    if cfg.php_bin.is_absolute() && !cfg.php_bin.is_file() {
+        bail!("PHP binary not found at {}", cfg.php_bin.display());
+    }
+
+    if !cfg.app_env_file.is_file() {
+        bail!(
+            "external env file not found at {} (mount the demo .env there)",
+            cfg.app_env_file.display()
+        );
+    }
+
+    prepare_dirs(&cfg)?;
+
+    let release: Arc<ReleaseInfo> =
+        Arc::new(release::ensure_release(&cfg.releases_dir(), &cfg.app_zip)?);
+    log(format!(
+        "release ready: digest={} reused={} root={}",
+        &release.digest[..release.digest.len().min(12)],
+        release.reused,
+        release.root.display()
+    ));
+
+    if cfg.run_migrations {
+        supervise::run_migrations(&cfg, &release).await?;
+    }
+
+    let socket_path = cfg.socket_path();
+    if Path::new(&socket_path).exists() {
+        let _ = fs::remove_file(&socket_path);
+    }
+    let listener = UnixListener::bind(&socket_path)
+        .with_context(|| format!("binding unix socket {}", socket_path.display()))?;
+    log(format!("web: ipc socket {}", socket_path.display()));
+
+    let shutdown = Arc::new(AtomicBool::new(false));
+    let registry = Arc::new(Registry::new());
+    let conn = Arc::new(Mutex::new(None));
+
+    tokio::spawn(accept_loop(listener, conn.clone(), shutdown.clone()));
+
+    tokio::spawn(supervise::run_service(
+        "web",
+        cfg.clone(),
+        release.clone(),
+        registry.clone(),
+        shutdown.clone(),
+        supervise::web_command,
+    ));
+
+    tokio::spawn(supervise::run_service(
+        "queue",
+        cfg.clone(),
+        release.clone(),
+        registry.clone(),
+        shutdown.clone(),
+        supervise::queue_command,
+    ));
+
+    if cfg.schedule_enabled {
+        tokio::spawn(scheduler::run_scheduler(
+            cfg.clone(),
+            release.clone(),
+            registry.clone(),
+            shutdown.clone(),
+        ));
+    }
+
+    let health = web::Health {
+        status: "ok",
+        release: release.digest.clone(),
+        release_reused: release.reused,
+        target_arch: std::env::consts::ARCH.to_string(),
+        php: cfg.expected_php.clone(),
+        queue_connection: cfg.queue_connection.clone(),
+        queue_name: cfg.queue_name.clone(),
+        schedule_enabled: cfg.schedule_enabled,
+    };
+
+    let state = web::WebState {
+        conn,
+        public_dir: release.public_dir.clone(),
+        next_id: Arc::new(AtomicU64::new(1)),
+        health,
+    };
+
+    let addr: SocketAddr = cfg
+        .http_listen
+        .parse()
+        .with_context(|| format!("invalid HTTP_LISTEN {}", cfg.http_listen))?;
+    let tcp_listener = tokio::net::TcpListener::bind(addr).await?;
+    log(format!("http: listening on http://{addr}"));
+
+    let app = web::router(state);
+    let server = tokio::spawn(async move { axum::serve(tcp_listener, app).await });
+
+    wait_for_signal().await;
+    log("received shutdown signal, draining children");
+
+    shutdown.store(true, Ordering::SeqCst);
+    registry.signal_all(libc::SIGTERM);
+    sleep(Duration::from_secs(3)).await;
+    registry.signal_all(libc::SIGKILL);
+
+    server.abort();
+    let _ = fs::remove_file(&socket_path);
+    log("supervisor stopped");
+
+    Ok(())
+}
