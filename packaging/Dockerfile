@@ -61,7 +61,8 @@ RUN set -eux; \
 # ---- 4. Rust supervisor -----------------------------------------------------
 FROM rust:1-bookworm AS rustbuild
 WORKDIR /src
-COPY supervisor/ ./
+COPY Cargo.toml Cargo.lock ./
+COPY supervisor/ ./supervisor/
 RUN cargo build --release --locked
 
 # ---- 5. Runtime image -------------------------------------------------------

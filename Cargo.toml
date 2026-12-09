@@ -1,0 +1,4 @@
+[workspace]
+members = ["supervisor"]
+default-members = ["supervisor"]
+resolver = "2"

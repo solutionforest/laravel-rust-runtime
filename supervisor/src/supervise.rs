@@ -50,9 +50,14 @@ impl Registry {
 }
 
 fn child_env(command: &mut Command, cfg: &Config) {
+    if let Some(path) = &cfg.app_env_file {
+        command.env("APP_ENV_FILE", path);
+    } else {
+        command.env_remove("APP_ENV_FILE");
+    }
     command
-        .env("APP_ENV_FILE", &cfg.app_env_file)
         .env("APP_STORAGE_PATH", cfg.storage_dir())
+        .env("QUEUE_CONNECTION", &cfg.queue_connection)
         .stdin(Stdio::null())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit());

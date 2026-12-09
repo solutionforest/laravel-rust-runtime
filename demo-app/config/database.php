@@ -1,7 +1,21 @@
 <?php
 
+use Illuminate\Support\ConfigurationUrlParser;
 use Illuminate\Support\Str;
 use Pdo\Mysql;
+
+$expectedSchema = env('LARAVEL_RUNTIME_EXPECTED_DATABASE');
+$mysqlUrl = env('DB_URL') ?: env('DATABASE_URL');
+
+if ($expectedSchema !== null) {
+    $connection = (new ConfigurationUrlParser())->parseConfiguration(['url' => $mysqlUrl]);
+
+    if (env('DB_CONNECTION') !== 'mysql'
+        || ($connection['driver'] ?? null) !== 'mysql'
+        || ($connection['database'] ?? null) !== $expectedSchema) {
+        throw new RuntimeException('The database connection must target the dedicated demo schema.');
+    }
+}
 
 return [
 
@@ -46,7 +60,7 @@ return [
 
         'mysql' => [
             'driver' => 'mysql',
-            'url' => env('DB_URL'),
+            'url' => $mysqlUrl,
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),
             'database' => env('DB_DATABASE', 'laravel'),

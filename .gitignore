@@ -8,6 +8,7 @@
 /demo-app/storage/framework/cache/data/*
 /demo-app/storage/framework/sessions/*
 /demo-app/storage/framework/views/*
+/target/
 /supervisor/target/
 **/.DS_Store
 /bench/results/*/raw/*.export.json

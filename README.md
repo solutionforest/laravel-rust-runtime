@@ -214,13 +214,37 @@ For a Linux host with PHP, Composer, zip, Rust and a static PHP build:
 ./packaging/build-bundle.sh            # -> dist/app.zip + dist/app.sha256 + manifest.json
 
 # 2. Build the supervisor
-cd supervisor && cargo build --release
+cargo build --locked --release
 
 # 3. Run (external env + state dir)
-APP_ZIP=../dist/app.zip PHP_BIN=/path/to/static/php STATE_DIR=./data \
-APP_ENV_FILE=../demo.env HTTP_LISTEN=0.0.0.0:8080 \
+APP_ZIP=./dist/app.zip PHP_BIN=/path/to/static/php STATE_DIR=./data \
+APP_ENV_FILE=./demo.env HTTP_LISTEN=0.0.0.0:8080 \
 ./target/release/laravel-runtime-supervisor
 ```
+
+## Laravel Cloud
+
+Build the Linux x86_64 binary from the repository root with
+`bash packaging/build-cloud.sh`. It embeds the production Laravel ZIP and static PHP
+8.3.32. Use `/var/www/bin/laravel-runtime-supervisor` as the Laravel Cloud start command.
+The runtime binds to `[::]:$PORT` and loads Laravel settings from the process environment.
+It materializes PHP and the bundle in a private directory on executable temporary
+storage. Keep uploaded files and thumbnails in external storage for any deployment
+where they must survive restarts.
+
+Attach a dedicated **schema** on an existing MySQL cluster and let Laravel Cloud
+provide `DATABASE_URL`. Set `DB_CONNECTION=mysql`,
+`LARAVEL_RUNTIME_EXPECTED_DATABASE` to the exact schema name, `APP_ENV=production`,
+`APP_DEBUG=false`, a unique `APP_KEY`, `LOG_CHANNEL=stderr`, `QUEUE_CONNECTION=database`
+and `CACHE_STORE=database`. The schema check runs before Laravel uses the connection.
+Use a single app replica with Cloud-managed scheduling disabled. Rust starts Laravel's
+workers and scheduler. Run `BASE=https://<app-domain> python3 cloud_smoke_test.py`
+to verify HTTP, a queued image resize, and a minute-by-minute schedule heartbeat.
+
+`QUEUE_WORKERS=10` starts ten PHP workers for the configured queue. To have workers
+listen to ten named queues, set `QUEUE_NAME` to a comma-separated list and dispatch
+jobs to those names. Laravel checks them in the configured priority order. The pool
+shares the list, so ten names and ten worker processes are independent settings.
 
 ## Resize image queue demo
 

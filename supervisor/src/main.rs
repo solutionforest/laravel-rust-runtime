@@ -84,14 +84,46 @@ async fn wait_for_signal() {
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let cfg = Arc::new(Config::from_env()?);
+    #[cfg(feature = "embedded")]
+    let embedded = tempfile::Builder::new()
+        .prefix("laravel-")
+        .tempdir()
+        .context("creating private directory for the embedded PHP runtime")?;
+    #[cfg(feature = "embedded")]
+    let embedded_dir = Some(embedded.path());
+    #[cfg(not(feature = "embedded"))]
+    let embedded_dir = None;
+
+    let cfg = Arc::new(Config::from_env(embedded_dir)?);
+    #[cfg(feature = "embedded")]
+    {
+        use std::io::Write;
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+
+        let php = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../dist/cloud/php"));
+        let bundle = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../dist/app.zip"));
+        let mut executable = fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .mode(0o700)
+            .open(&cfg.php_bin)
+            .context("creating embedded PHP executable")?;
+        executable
+            .write_all(php)
+            .context("writing embedded PHP executable")?;
+        executable.set_permissions(fs::Permissions::from_mode(0o500))?;
+        fs::write(&cfg.app_zip, bundle).context("writing embedded Laravel bundle")?;
+    }
 
     log(format!(
         "starting: php={} zip={} state={} env_file={}",
         cfg.php_bin.display(),
         cfg.app_zip.display(),
         cfg.state_dir.display(),
-        cfg.app_env_file.display()
+        cfg.app_env_file.as_deref().map_or_else(
+            || "process environment".to_string(),
+            |path| path.display().to_string(),
+        )
     ));
     log(format!(
         "target: arch={} expected_php={} queue={}({}) web_workers={} queue_workers={} schedule={}",
@@ -108,11 +140,10 @@ async fn main() -> Result<()> {
         bail!("PHP binary not found at {}", cfg.php_bin.display());
     }
 
-    if !cfg.app_env_file.is_file() {
-        bail!(
-            "external env file not found at {} (mount the demo .env there)",
-            cfg.app_env_file.display()
-        );
+    if let Some(path) = &cfg.app_env_file {
+        if !path.is_file() {
+            bail!("external env file not found at {}", path.display());
+        }
     }
 
     prepare_dirs(&cfg)?;
