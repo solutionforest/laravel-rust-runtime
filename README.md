@@ -14,6 +14,28 @@ A Linux proof of concept for a “drop and run” Laravel runtime:
 The Laravel application itself is untouched: it still uses `dispatch()`, ordinary Job
 classes, retries, `failed_jobs`, and ordinary `Schedule` definitions.
 
+## Measured performance
+
+These k6 results compare Nginx + PHP-FPM with the Rust HTTP bridge and warm PHP.
+Both stacks used eight web workers, two native Laravel Redis queue workers, PHP
+8.3.32, and the same Laravel application and image fixtures. The load generator
+and Linux arm64 Compose stacks shared one Apple Silicon host.
+
+| Workload | Nginx + PHP-FPM | Rust + warm PHP |
+| --- | ---: | ---: |
+| HTTP echo at 25 requests/s, p95 | 50.8 ms | 4.6 ms |
+| Resize at 20 jobs/s offered, completed jobs/s | 19.32 | 20.03 |
+| Resize at 20 jobs/s offered, server-side completion p95 | 37.0 ms | 35.0 ms |
+| Resize at 60 jobs/s offered, completed jobs/s | 34.79 | 58.69 |
+| Resize at 120 jobs/s offered, completed jobs/s | 34.24 | 73.07 |
+
+At 120 resize jobs/s offered, k6 dropped 1,227 iterations against PHP-FPM and
+zero against Rust. Rust's queue ended the load window with 989 jobs pending and
+drained them in 12.27 s. Median resize compute time was 16 ms for both stacks at
+this load. Faster request acceptance increased completion throughput and exposed
+a queue bottleneck. Use the dropped iterations and backlog alongside completion
+latency when reading the [full results](bench/results/summary.md).
+
 ## Recorded target
 
 | Item | Value |
@@ -259,12 +281,12 @@ Headline (p50/p95/p99):
 - **Measured at 120/s resize** — A php-fpm ≤226% CPU / 213 MiB (saturated at its 2.0 CPU cap);
   B web app 28% / 502 MiB, each queue worker ~77–80% / ~78 MiB.
 
-Interpretation: the warm-worker bridge removes per-request Laravel bootstrap, cutting web
-latency ~10–17× and web CPU dramatically. At low load that gain is masked by queue + GD time;
-as offered load rises, stack A's web tier saturates and rejects work while stack B keeps
-accepting, which is where the web runtime difference becomes visible in completed jobs/s.
-Stack A's end-to-end p95 at 120/s looks low only because it dropped ~51% of the offered jobs;
-the backlog/dropped columns show the full picture.
+The warm-worker bridge avoids per-request Laravel bootstrap. At low load, queue wait and
+GD time account for most of the server-side completion time. At higher loads, PHP-FPM's web
+tier saturated and k6 could start fewer iterations within the configured load window.
+The server-side completion percentiles describe received jobs and start at server receipt.
+At 120/s offered, that p95 was 136 ms for A and 11,832 ms for B, where more accepted jobs
+waited in the Redis queue. These are local Redis benchmark results for this configuration.
 
 ## Scope and next steps
 
