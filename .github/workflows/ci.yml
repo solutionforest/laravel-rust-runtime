@@ -16,9 +16,11 @@ permissions:
 jobs:
   build-and-smoke:
     name: build + end-to-end smoke (self-hosted linux + docker)
-    # Self-hosted runner in the private network. It must carry the default
-    # `self-hosted` label plus `linux`, and have Docker + Compose v2 + python3.
-    runs-on: [self-hosted, linux]
+    # Self-hosted runner in the private network. Default expects the labels
+    # `self-hosted` + `linux`, with Docker + Compose v2 + python3 installed.
+    # Override without editing the workflow by setting the repo variable
+    # CI_RUNNER_LABELS, e.g. '["self-hosted","Linux","X64"]'.
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LABELS || '["self-hosted","linux"]') }}
     timeout-minutes: 45
 
     steps:

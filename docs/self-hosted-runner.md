@@ -39,10 +39,19 @@ sudo ./svc.sh status
 
 For an arm64 host use `actions-runner-linux-arm64.tar.gz`.
 
-The workflow matches on `[self-hosted, linux]`. If you use different labels,
-update `runs-on` in `.github/workflows/ci.yml` (or add the `linux` label).
+The workflow matches on `[self-hosted, linux]` by default. If your private
+runner has different labels, set a repository variable instead of editing the
+workflow:
+
+```bash
+gh variable set CI_RUNNER_LABELS \
+  --repo solutionforest/laravel-rust-runtime \
+  --body '["self-hosted","Linux","X64"]'
+```
+
 Docker is used through the host daemon, so the runner user must be in the
-`docker` group.
+`docker` group. The org/repo runner must also be granted access to this private
+repository (Actions → Runners → runner group → repository access).
 
 ## Security note
 
