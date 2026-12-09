@@ -1,0 +1,89 @@
+{
+  "kind": "resize",
+  "rate": 4.0,
+  "duration": "20s",
+  "since": "2026-12-09T16:21:07.754235Z",
+  "backlog_at_load_end": 0,
+  "drain_seconds": 0.01,
+  "remaining_after_drain": 0,
+  "resources": {
+    "bench-b-queue-b-2": {
+      "max_cpu_percent": 7.8,
+      "max_mem_mib": 71.8
+    },
+    "bench-b-queue-b-1": {
+      "max_cpu_percent": 11.3,
+      "max_mem_mib": 78.4
+    },
+    "bench-b-app-1": {
+      "max_cpu_percent": 5.7,
+      "max_mem_mib": 472.3
+    },
+    "bench-b-redis-1": {
+      "max_cpu_percent": 2.5,
+      "max_mem_mib": 6.7
+    },
+    "bench-b-mysql-1": {
+      "max_cpu_percent": 5.4,
+      "max_mem_mib": 459.4
+    }
+  },
+  "k6": {
+    "http_req_duration": {
+      "p50": 16.286,
+      "p95": 25.309,
+      "p99": 43.70819999999999,
+      "avg": 16.975950617283946,
+      "count": null
+    },
+    "http_reqs": {
+      "count": 81,
+      "rate": 4.046394662355841
+    },
+    "http_req_failed_rate": 0,
+    "dropped_iterations": 0,
+    "iterations": 81,
+    "resize_accepted": 81,
+    "resize_rejected": null,
+    "resize_dispatch_ms": {
+      "p50": 16.286,
+      "p95": 25.309,
+      "p99": 43.70819999999999,
+      "avg": 16.975950617283946,
+      "count": null
+    }
+  },
+  "server": {
+    "jobs_seen_by_server": 81,
+    "done": 81,
+    "failed": 0,
+    "incomplete": 0,
+    "failure_rate": 0.0,
+    "completed_per_second": 4.04,
+    "completion_window_seconds": 20.05,
+    "queue_wait_ms": {
+      "count": 81,
+      "p50": 14.0,
+      "p95": 20.0,
+      "p99": 27.0,
+      "avg": 13.9,
+      "max": 35
+    },
+    "resize_ms": {
+      "count": 81,
+      "p50": 29.0,
+      "p95": 43.0,
+      "p99": 44.2,
+      "avg": 30.16,
+      "max": 45
+    },
+    "total_ms": {
+      "count": 81,
+      "p50": 53.0,
+      "p95": 69.0,
+      "p99": 73.2,
+      "avg": 51.57,
+      "max": 74
+    }
+  }
+}

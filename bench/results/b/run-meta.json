@@ -1,0 +1,21 @@
+{
+  "stack": "b",
+  "base_url": "http://127.0.0.1:18082",
+  "started_at": "2026-12-09T16:20:00.020466Z",
+  "finished_at": "2026-12-09T16:22:41.689677Z",
+  "k6": "k6 v2.4.0 (commit/devel, go1.27.4, darwin/arm64)",
+  "control_rates": [
+    25.0,
+    100.0,
+    300.0
+  ],
+  "resize_rates": [
+    4.0,
+    20.0,
+    60.0,
+    120.0
+  ],
+  "control_duration": "15s",
+  "resize_duration": "20s",
+  "drain_timeout_seconds": 120
+}
