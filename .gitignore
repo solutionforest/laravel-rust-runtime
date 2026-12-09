@@ -10,3 +10,4 @@
 /demo-app/storage/framework/views/*
 /supervisor/target/
 **/.DS_Store
+/bench/results/*/raw/*.export.json

@@ -38,7 +38,7 @@ pub struct Health {
 
 #[derive(Clone)]
 pub struct WebState {
-    pub conn: Arc<Mutex<Option<UnixStream>>>,
+    pub conns: Arc<Mutex<Vec<UnixStream>>>,
     pub public_dir: PathBuf,
     pub next_id: Arc<AtomicU64>,
     pub health: Health,
@@ -52,9 +52,9 @@ pub fn router(state: WebState) -> Router {
 }
 
 async fn health(State(state): State<WebState>) -> Json<serde_json::Value> {
-    let connected = match state.conn.try_lock() {
-        Ok(guard) => guard.is_some(),
-        // A request is in flight; the worker is therefore connected.
+    let connected = match state.conns.try_lock() {
+        Ok(guard) => !guard.is_empty(),
+        // A request is in flight, but the pool is non-empty.
         Err(_) => true,
     };
 
@@ -127,12 +127,18 @@ async fn forward(state: &WebState, rpc: &RpcRequest) -> anyhow::Result<RpcRespon
     let deadline = tokio::time::Instant::now() + CONNECT_WAIT;
 
     loop {
-        let mut guard = state.conn.lock().await;
+        // Pop an idle worker connection so concurrent HTTP requests can be served
+        // by different warm PHP processes. The connection is returned to the pool
+        // only after a complete response frame has been read.
+        let idle = {
+            let mut conns = state.conns.lock().await;
+            conns.pop()
+        };
 
-        if let Some(stream) = guard.as_mut() {
+        if let Some(mut stream) = idle {
             let result = async {
-                write_frame(stream, &payload).await?;
-                let frame = timeout(WEB_WORKER_TIMEOUT, read_frame(stream))
+                write_frame(&mut stream, &payload).await?;
+                let frame = timeout(WEB_WORKER_TIMEOUT, read_frame(&mut stream))
                     .await
                     .map_err(|_| anyhow::anyhow!("web worker response timed out"))??;
                 let response: RpcResponse = serde_json::from_slice(&frame)?;
@@ -141,22 +147,20 @@ async fn forward(state: &WebState, rpc: &RpcRequest) -> anyhow::Result<RpcRespon
             .await;
 
             return match result {
-                Ok(response) => Ok(response),
-                Err(error) => {
-                    // Drop the broken connection; the PHP worker reconnects.
-                    *guard = None;
-                    Err(error)
+                Ok(response) => {
+                    state.conns.lock().await.push(stream);
+                    Ok(response)
                 }
+                // The broken connection is dropped; its PHP worker reconnects.
+                Err(error) => Err(error),
             };
         }
-
-        drop(guard);
 
         if tokio::time::Instant::now() >= deadline {
             anyhow::bail!("no warm PHP web worker is connected");
         }
 
-        tokio::time::sleep(Duration::from_millis(50)).await;
+        tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }
 

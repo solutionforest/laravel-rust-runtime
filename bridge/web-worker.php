@@ -160,7 +160,15 @@ function handle_request(\Illuminate\Contracts\Http\Kernel $kernel, \Illuminate\F
             $responseHeaders[$name] = array_values($values);
         }
 
-        $content = $response->getContent();
+        // BinaryFileResponse (response()->file) streams from disk and returns an
+        // empty getContent(); read the file so the IPC frame carries the bytes.
+        if ($response instanceof \Symfony\Component\HttpFoundation\BinaryFileResponse) {
+            $file = $response->getFile();
+            $content = $file->isReadable() ? file_get_contents($file->getPathname()) : false;
+        } else {
+            $content = $response->getContent();
+        }
+
         $kernel->terminate($laravelRequest, $response);
 
         if (method_exists($app, 'forgetScopedInstances')) {

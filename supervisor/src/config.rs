@@ -14,6 +14,9 @@ pub struct Config {
     pub queue_name: String,
     pub queue_tries: u32,
     pub queue_timeout: u32,
+    pub queue_workers: usize,
+    pub queue_sleep: u32,
+    pub web_workers: usize,
     pub schedule_enabled: bool,
     pub run_migrations: bool,
     pub expected_php: String,
@@ -44,6 +47,16 @@ impl Config {
         let queue_timeout = env_or("QUEUE_TIMEOUT", "60")
             .parse::<u32>()
             .context("QUEUE_TIMEOUT must be an integer")?;
+        let queue_sleep = env_or("QUEUE_SLEEP", "1")
+            .parse::<u32>()
+            .context("QUEUE_SLEEP must be an integer")?;
+        let queue_workers = env_or("QUEUE_WORKERS", "1")
+            .parse::<usize>()
+            .context("QUEUE_WORKERS must be an integer")?;
+        let web_workers = env_or("WEB_WORKERS", "1")
+            .parse::<usize>()
+            .context("WEB_WORKERS must be an integer")?
+            .max(1);
 
         Ok(Self {
             app_zip: PathBuf::from(env_or("APP_ZIP", "/app/dist/app.zip")),
@@ -55,6 +68,9 @@ impl Config {
             queue_name: env_or("QUEUE_NAME", "default"),
             queue_tries,
             queue_timeout,
+            queue_workers,
+            queue_sleep,
+            web_workers,
             schedule_enabled: env_bool("SCHEDULE_ENABLED", true),
             run_migrations: env_bool("RUN_MIGRATIONS", true),
             expected_php: env_or("EXPECTED_PHP_VERSION", "8.3.32"),

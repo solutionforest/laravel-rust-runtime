@@ -43,7 +43,7 @@ fn prepare_dirs(cfg: &Config) -> Result<()> {
 
 async fn accept_loop(
     listener: UnixListener,
-    conn: Arc<Mutex<Option<tokio::net::UnixStream>>>,
+    conns: Arc<Mutex<Vec<tokio::net::UnixStream>>>,
     shutdown: Arc<AtomicBool>,
 ) {
     loop {
@@ -51,8 +51,9 @@ async fn accept_loop(
             accepted = listener.accept() => {
                 match accepted {
                     Ok((stream, _)) => {
-                        log("web: PHP web worker connected over unix socket");
-                        *conn.lock().await = Some(stream);
+                        let mut pool = conns.lock().await;
+                        pool.push(stream);
+                        log(format!("web: PHP web worker connected (pool size {})", pool.len()));
                     }
                     Err(error) => {
                         log(format!("web: accept error: {error}"));
@@ -93,11 +94,13 @@ async fn main() -> Result<()> {
         cfg.app_env_file.display()
     ));
     log(format!(
-        "target: arch={} expected_php={} queue={}({}) schedule={}",
+        "target: arch={} expected_php={} queue={}({}) web_workers={} queue_workers={} schedule={}",
         std::env::consts::ARCH,
         cfg.expected_php,
         cfg.queue_connection,
         cfg.queue_name,
+        cfg.web_workers,
+        cfg.queue_workers,
         cfg.schedule_enabled
     ));
 
@@ -137,27 +140,31 @@ async fn main() -> Result<()> {
 
     let shutdown = Arc::new(AtomicBool::new(false));
     let registry = Arc::new(Registry::new());
-    let conn = Arc::new(Mutex::new(None));
+    let conns = Arc::new(Mutex::new(Vec::new()));
 
-    tokio::spawn(accept_loop(listener, conn.clone(), shutdown.clone()));
+    tokio::spawn(accept_loop(listener, conns.clone(), shutdown.clone()));
 
-    tokio::spawn(supervise::run_service(
-        "web",
-        cfg.clone(),
-        release.clone(),
-        registry.clone(),
-        shutdown.clone(),
-        supervise::web_command,
-    ));
+    for index in 0..cfg.web_workers {
+        tokio::spawn(supervise::run_service(
+            format!("web-{}", index + 1),
+            cfg.clone(),
+            release.clone(),
+            registry.clone(),
+            shutdown.clone(),
+            supervise::web_command,
+        ));
+    }
 
-    tokio::spawn(supervise::run_service(
-        "queue",
-        cfg.clone(),
-        release.clone(),
-        registry.clone(),
-        shutdown.clone(),
-        supervise::queue_command,
-    ));
+    for index in 0..cfg.queue_workers {
+        tokio::spawn(supervise::run_service(
+            format!("queue-{}", index + 1),
+            cfg.clone(),
+            release.clone(),
+            registry.clone(),
+            shutdown.clone(),
+            supervise::queue_command,
+        ));
+    }
 
     if cfg.schedule_enabled {
         tokio::spawn(scheduler::run_scheduler(
@@ -180,7 +187,7 @@ async fn main() -> Result<()> {
     };
 
     let state = web::WebState {
-        conn,
+        conns,
         public_dir: release.public_dir.clone(),
         next_id: Arc::new(AtomicU64::new(1)),
         health,

@@ -52,6 +52,28 @@ def lower_headers(headers):
     return {key.lower(): value for key, value in headers.items()}
 
 
+def jpeg_dimensions(data):
+    """Return (width, height) parsed from JPEG SOF markers, or None."""
+    if not data.startswith(b"\xff\xd8"):
+        return None
+    index = 2
+    while index + 9 < len(data):
+        if data[index] != 0xFF:
+            index += 1
+            continue
+        marker = data[index + 1]
+        if marker in (0xD8, 0xD9) or 0xD0 <= marker <= 0xD7 or marker == 0x01:
+            index += 2
+            continue
+        length = int.from_bytes(data[index + 2:index + 4], "big")
+        if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+            height = int.from_bytes(data[index + 5:index + 7], "big")
+            width = int.from_bytes(data[index + 7:index + 9], "big")
+            return (width, height)
+        index += 2 + length
+    return None
+
+
 def get_json(path, timeout=15):
     status, _, body = http(path, timeout=timeout)
     if status != 200:
@@ -191,7 +213,72 @@ def main():
         "queue: long job eventually completes",
     )
 
-    # 8. Rust-driven schedule: native `schedule:run` every wall-clock minute.
+    # 8. Resize image demo: fixed JPEG samples resized by the Redis queue worker.
+    samples = [
+        "landscape-1600x1200.jpg",
+        "portrait-1200x1600.jpg",
+        "wide-1920x1080.jpg",
+        "square-1000x1000.jpg",
+    ]
+    accepted = []
+    for sample in samples:
+        code, _, body = http("/api/jobs/resize", method="POST", body={"sample": sample}, timeout=15)
+        payload = json.loads(body) if code == 202 else {}
+        record(code == 202, f"resize: dispatch {sample} returns 202", code)
+        record(bool(payload.get("job_id")), f"resize: {sample} returns a job id", payload.get("job_id"))
+        if payload.get("job_id"):
+            accepted.append(payload["job_id"])
+
+    final = {}
+    pending = set(accepted)
+    deadline = time.time() + 120
+    while pending and time.time() < deadline:
+        for job_id in list(pending):
+            code, _, body = http("/api/jobs/" + job_id, timeout=10)
+            if code == 200:
+                job = json.loads(body)
+                if job.get("status") in ("done", "failed"):
+                    final[job_id] = job
+                    pending.discard(job_id)
+        if pending:
+            time.sleep(0.4)
+
+    record(not pending, "resize: every accepted job reached a terminal state", f"{len(final)}/{len(accepted)}")
+
+    for job_id in accepted:
+        job = final.get(job_id) or (get_json("/api/jobs/" + job_id) or {})
+        label = job.get("sample", job_id)
+        record(job.get("status") == "done", f"resize: {label} final status done", job.get("status"))
+
+        source_w = job.get("source_width") or 0
+        source_h = job.get("source_height") or 0
+        thumb_w = job.get("thumb_width") or 0
+        thumb_h = job.get("thumb_height") or 0
+        dims_ok = (
+            thumb_w > 0
+            and thumb_h > 0
+            and max(thumb_w, thumb_h) <= 320
+            and source_w > 0
+            and source_h > 0
+            and abs((thumb_w / thumb_h) - (source_w / source_h)) <= 0.01 * (source_w / source_h)
+        )
+        record(bool(dims_ok), f"resize: {label} thumbnail size/aspect ratio", f"{thumb_w}x{thumb_h} from {source_w}x{source_h}")
+
+        code, headers, body = http("/api/jobs/" + job_id + "/thumbnail", timeout=15)
+        actual = jpeg_dimensions(body) if code == 200 else None
+        record(
+            code == 200 and lower_headers(headers).get("content-type", "").startswith("image/jpeg"),
+            f"resize: {label} thumbnail download is image/jpeg",
+            code,
+        )
+        record(body[:2] == b"\xff\xd8", f"resize: {label} thumbnail is a real JPEG", body[:2].hex())
+        record(actual == (thumb_w, thumb_h), f"resize: {label} decoded JPEG dimensions match DB", f"{actual} vs {(thumb_w, thumb_h)}")
+
+    export = get_json("/api/resize/export") or {}
+    exported_ids = {job.get("job_id") for job in export.get("jobs", [])}
+    record(set(accepted).issubset(exported_ids), "resize: export lists every accepted job", f"{len(exported_ids)} rows")
+
+    # 9. Rust-driven schedule: native `schedule:run` every wall-clock minute.
     first = wait_for(
         lambda: (status() or {}).get("heartbeat", {}).get("count", 0) >= 1,
         "initial scheduled heartbeat",
@@ -208,7 +295,7 @@ def main():
     record(updated["count"] > base, "schedule: minute ticker increments heartbeat", f"{base} -> {updated['count']}")
     record(updated.get("last_ran_at") is not None, "schedule: heartbeat timestamp recorded")
 
-    # 9. Kill the queue worker; supervisor must respawn it and keep processing.
+    # 10. Kill the queue worker; supervisor must respawn it and keep processing.
     pids = wait_for(lambda: queue_pids() or None, "queue worker before kill", 30)
     victim = sorted(pids)[0]
     subprocess.run(["docker", "compose", "exec", "-T", "app", "kill", "-9", str(victim)], check=True)
@@ -220,7 +307,7 @@ def main():
         "resilience: queue processes jobs after respawn",
     )
 
-    # 10. Restart the app; the extracted release must be reused, not re-extracted.
+    # 11. Restart the app; the extracted release must be reused, not re-extracted.
     subprocess.run(["docker", "compose", "restart", "app"], check=True, capture_output=True)
     wait_for(lambda: get_json("/healthz") or None, "health after restart", 120)
     health = get_json("/healthz") or {}

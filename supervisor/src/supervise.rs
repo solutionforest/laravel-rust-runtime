@@ -19,7 +19,7 @@ pub fn log(message: impl AsRef<str>) {
 /// though each child is awaited in its own task.
 #[derive(Default)]
 pub struct Registry {
-    pids: Mutex<HashMap<&'static str, i32>>,
+    pids: Mutex<HashMap<String, i32>>,
 }
 
 impl Registry {
@@ -27,11 +27,11 @@ impl Registry {
         Self::default()
     }
 
-    fn set(&self, name: &'static str, pid: i32) {
-        self.pids.lock().unwrap().insert(name, pid);
+    fn set(&self, name: &str, pid: i32) {
+        self.pids.lock().unwrap().insert(name.to_string(), pid);
     }
 
-    fn remove(&self, name: &'static str) {
+    fn remove(&self, name: &str) {
         self.pids.lock().unwrap().remove(name);
     }
 
@@ -68,7 +68,7 @@ pub fn queue_command(cfg: &Config, release: &ReleaseInfo) -> Command {
         .arg(format!("--queue={}", cfg.queue_name))
         .arg(format!("--tries={}", cfg.queue_tries))
         .arg(format!("--timeout={}", cfg.queue_timeout))
-        .arg("--sleep=1")
+        .arg(format!("--sleep={}", cfg.queue_sleep))
         .arg("--no-interaction");
     child_env(&mut command, cfg);
     command
@@ -98,7 +98,7 @@ fn schedule_command(cfg: &Config, release: &ReleaseInfo) -> Command {
 /// Run a long-lived child, restarting it with bounded backoff whenever it exits
 /// while the supervisor is still draining/serving.
 pub async fn run_service(
-    name: &'static str,
+    name: String,
     cfg: Arc<Config>,
     release: Arc<ReleaseInfo>,
     registry: Arc<Registry>,
@@ -113,13 +113,13 @@ pub async fn run_service(
         match command.spawn() {
             Ok(mut child) => {
                 let pid = child.id().unwrap_or(0) as i32;
-                registry.set(name, pid);
+                registry.set(&name, pid);
                 log(format!("{name}: started pid {pid}"));
                 backoff = Duration::from_millis(500);
 
                 let status = child.wait().await;
 
-                registry.remove(name);
+                registry.remove(&name);
 
                 if shutdown.load(Ordering::SeqCst) {
                     log(format!("{name}: stopped during shutdown"));
@@ -163,7 +163,9 @@ pub async fn run_migrations(cfg: &Config, release: &ReleaseInfo) -> Result<()> {
         let status = command.status().await.context("running migrations")?;
 
         if status.success() {
-            log("migrations completed");
+            let marker = cfg.state_dir.join(".migrated");
+            let _ = std::fs::write(&marker, b"ok\n");
+            log(format!("migrations completed (marker {})", marker.display()));
             return Ok(());
         }
 

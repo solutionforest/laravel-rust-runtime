@@ -1,0 +1,98 @@
+# Stack A: Nginx + PHP-FPM (static 8.3.32 common build) + native queue:work.
+# Isolated project: own MySQL, Redis, network and volumes.
+name: bench-a
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: demo-root
+      MYSQL_DATABASE: demo
+      MYSQL_USER: demo
+      MYSQL_PASSWORD: demo
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pdemo-root"]
+      interval: 3s
+      timeout: 4s
+      retries: 40
+    volumes:
+      - mysql-a:/var/lib/mysql
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  fpm-a:
+    image: laravel-rust-bench-a:latest
+    build:
+      context: ../..
+      dockerfile: deploy/stack-a/Dockerfile
+      target: php-fpm
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      APP_ENV_FILE: /config/app.env
+      APP_STORAGE_PATH: /data/storage
+    volumes:
+      - ../../demo.env:/config/app.env:ro
+      - app-data-a:/data
+    cpus: 2.0
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "/opt/php/bin/php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 30s
+
+  nginx-a:
+    image: laravel-rust-bench-a-nginx:latest
+    build:
+      context: ../..
+      dockerfile: deploy/stack-a/Dockerfile
+      target: nginx
+    depends_on:
+      fpm-a:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT_A:-18081}:80"
+    cpus: 0.5
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/api/status >/dev/null || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+      start_period: 20s
+
+  worker-a:
+    image: laravel-rust-bench-a:latest
+    build:
+      context: ../..
+      dockerfile: deploy/stack-a/Dockerfile
+      target: php-fpm
+    depends_on:
+      fpm-a:
+        condition: service_healthy
+    entrypoint: ["/usr/local/bin/worker.sh"]
+    environment:
+      APP_ENV_FILE: /config/app.env
+      APP_STORAGE_PATH: /data/storage
+      QUEUE_SLEEP: "0"
+    volumes:
+      - ../../demo.env:/config/app.env:ro
+      - app-data-a:/data
+    cpus: 1.0
+    mem_limit: 512m
+
+volumes:
+  mysql-a:
+  app-data-a:

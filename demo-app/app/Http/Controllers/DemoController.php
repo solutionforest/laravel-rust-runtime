@@ -8,6 +8,7 @@ use App\Jobs\LongJob;
 use App\Jobs\RecordJob;
 use App\Models\Heartbeat;
 use App\Models\JobEvent;
+use App\Models\ResizeJob;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -135,6 +136,13 @@ class DemoController extends Controller
                 ->get()
                 ->toArray(),
             'failed_jobs' => DB::table('failed_jobs')->count(),
+            'resize' => [
+                'total' => ResizeJob::query()->count(),
+                'queued' => ResizeJob::query()->where('status', 'queued')->count(),
+                'processing' => ResizeJob::query()->where('status', 'processing')->count(),
+                'done' => ResizeJob::query()->where('status', 'done')->count(),
+                'failed' => ResizeJob::query()->where('status', 'failed')->count(),
+            ],
             'heartbeat' => [
                 'count' => $heartbeat?->count ?? 0,
                 'last_ran_at' => $heartbeat?->last_ran_at?->toIso8601String(),
