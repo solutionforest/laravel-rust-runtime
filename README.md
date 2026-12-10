@@ -21,6 +21,26 @@
 - **WordPress works via FastCGI (`WEB_KIND=fastcgi`), with no speed edge over Nginx:** Passes **16/16** smoke checks on WordPress 6.8.3 + PHP-FPM, but matches Nginx at **~100 req/s** dynamic FPM saturation (and trails Nginx at 10k static req/s under a 0.5 CPU cap). Treat it as a single-supervisor ops experiment, not a WordPress speedup.
 - **All tests run on GitHub-hosted runners (`ubuntu-latest`):** Rust unit tests, worker-only (`WEB_WORKERS=0`) checks, the embedded Cloud binary build, 72/72 Laravel smoke + isolation checks (`basic` + `octane`), and 16/16 WordPress FastCGI checks run automatically in [GitHub Actions](https://github.com/solutionforest/laravel-rust-runtime/actions/workflows/ci.yml).
 
+## Possible use cases
+
+Where this architecture actually fits (as a pattern to evaluate or build on):
+
+1. **Drop-in background worker for existing Laravel apps (`WEB_WORKERS=0`)**
+   Keep your current Laravel Web stack untouched (no Octane migration needed) and deploy one lightweight Rust supervisor to manage `php artisan queue:work` pools (`QUEUE_POOLS=image=4,default=4,high=2`) and `php artisan schedule:run`. Works with `database` or `redis` queues without installing `supervisord` or system `cron`.
+2. **Single-artifact Laravel deployment for internal tools, small-to-medium apps, or PaaS**
+   Run Web + Queue + Schedule from one Linux binary (or one container + `app.zip` + external `.env`) with no separate Nginx, PHP-FPM, worker, or cron containers to wire up — as demonstrated in the [live Laravel Cloud demo](https://laravel-rust-runtime-demo-mcihos.laravel.cloud/).
+3. **Self-hosted, on-premise, or edge distribution of a Laravel product**
+   Ship a reproducible, SHA-256-verified `app.zip` (or single embedded binary with static PHP 8.3.32) to customer servers or edge Linux hosts without requiring ops teams to install matching PHP versions, extensions, Composer, Nginx, or cron jobs.
+4. **High-frequency webhook / API ingestion into background queues (`WEB_MODE=octane`)**
+   Accept bursty HTTP traffic through warm PHP workers without per-request Laravel bootstrap latency while keeping heavy work (image processing, exports, notifications) isolated in separate native queue worker processes.
+5. **Single-supervisor FastCGI edge for legacy PHP / WordPress (`WEB_KIND=fastcgi`)**
+   Consolidate HTTP routing, static assets, security rules (blocking dotfiles and PHP in uploads), and PHP-FPM crash supervision into one binary — or use the Rust front end as a base for custom edge middleware such as full-page caching or rate limiting.
+
+**When to pick something else:**
+- Need a production-ready warm Laravel Web server with lower web RAM and first-party support → use **FrankenPHP + Laravel Octane**.
+- Rely on a queue dashboard, wait-time metrics, and auto-balancing on Redis → use **Laravel Horizon** (or pair Horizon with Rust handling Web/Schedule via `QUEUE_WORKERS=0`).
+- Want faster dynamic WordPress without caching → add a **CDN / full-page cache** and scale PHP-FPM rather than swapping Nginx for Rust FastCGI.
+
 ## How it compares to Laravel Horizon
 
 Queue worker supervision overlaps with [Laravel Horizon](https://laravel.com/docs/12.x/horizon),
