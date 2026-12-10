@@ -182,12 +182,42 @@ Representative supervisor log:
   backoff; runs migrations before workers; installs SIGTERM/SIGINT handling that forwards
   to children (SIGTERM, then SIGKILL after a grace period).
 
-### PHP web worker (`bridge/web-worker.php`)
+### PHP web worker and warm-mode isolation (`bridge/web-worker.php`)
 
 Boots Laravel once (`vendor/autoload.php` + `bootstrap/app.php` + `Kernel::bootstrap()`),
 then loops over the Unix socket. Each frame becomes a Symfony/Laravel `Request`, handled by
 `Illuminate\Contracts\Http\Kernel::handle()`, and the status/headers/body are framed back.
-Scoped instances are forgotten after each request and the process stays warm.
+
+Because the app is reused between requests, the worker behaves like a fresh request:
+
+- **Cookies** from the `Cookie` header go into `Request::create(..., $cookies, ...)`, so
+  Laravel can decrypt the session cookie and restore the logged-in user.
+- **Forms/uploads**: `application/x-www-form-urlencoded` bodies are parsed into request
+  parameters; `multipart/form-data` is parsed into fields plus `UploadedFile` objects
+  (test mode) written to a worker temp dir and deleted after the request. Bodies are capped
+  at the Rust 16 MiB limit.
+- **Client data**: Rust passes the client IP and scheme (from `X-Forwarded-For` /
+  `X-Forwarded-Proto`, falling back to `127.0.0.1` / `http`); PHP sets `REMOTE_ADDR`,
+  `HTTPS`, `SERVER_PORT` and `REQUEST_SCHEME` accordingly.
+- **Cleanup in `finally`**: `terminate()`, `forgetScopedInstances()`, `auth->forgetGuards()`,
+  session store, locale, cookie queue and the URL generator request are reset even when a
+  request throws.
+- **Recycling**: `WEB_MAX_REQUESTS` (default 500, `0` = unlimited) makes a worker answer N
+  requests, mark the last frame `retiring` and exit. Rust drops that connection instead of
+  returning it to the pool, and the supervisor starts a replacement; the pool's stale-write
+  retry means the request is not answered with a 502.
+
+**Supported / not guaranteed.** Cookies, sessions/auth, urlencoded forms, multipart uploads
+(≤16 MiB), locale reset, queued cookies, multiple `Set-Cookie` headers, and forwarded client
+IP/scheme are covered by the CI isolation suite. Application-level static/global state,
+long-lived singletons or anything that assumes a fresh PHP process are **not** guaranteed: a
+warm worker reuses the booted app. Test a login-heavy app with account A → account B → guest.
+If an upstream proxy already sends `X-Forwarded-*`, configure Laravel `TrustProxies` to match;
+Rust translates those headers into the CGI server variables above.
+
+`/test/*` endpoints used by the isolation test are registered only when `APP_ENV` is not
+`production`. `./smoke-test.sh` generates `.smoke.env` (`APP_ENV=local`), pins
+`WEB_WORKERS=1`, and runs the isolation checks through that single warm worker.
 
 ### Bundle, external env, writable storage
 
