@@ -219,6 +219,39 @@ Rust translates those headers into the CGI server variables above.
 `production`. `./smoke-test.sh` generates `.smoke.env` (`APP_ENV=local`), pins
 `WEB_WORKERS=1`, and runs the isolation checks through that single warm worker.
 
+### Optional Octane mode (`WEB_MODE`)
+
+`WEB_MODE=auto|basic|octane` (default `auto`). With `auto`, the worker uses
+**Laravel Octane** when `laravel/octane` is installed and falls back to the built-in
+basic reset otherwise. `basic` forces the PR 1 reset path; `octane` requires the package.
+The supervisor passes the mode to the worker, logs it, and `/healthz` exposes both
+`web_mode` (configured) and `web_mode_resolved` (for example `octane v2.27.0`).
+
+Octane is a **test/build-only** dependency (`require-dev`, pinned `2.27.0`). Production and
+Cloud builds use `composer install --no-dev`, so the bridge stays on `basic` unless an app
+explicitly ships Octane. In Octane mode each request runs through `Laravel\Octane\Worker`:
+a cloned sandbox application plus Octane's lifecycle/cleanup listeners; the IPC frames are
+adapted through a custom `Laravel\Octane\Contracts\Client` implementation.
+
+Run the full isolation suite in both modes (CI does this):
+
+```bash
+SMOKE_WEB_MODES=basic,octane ./smoke-test.sh
+```
+
+Octane does not automatically make this demo faster. k6 `POST /api/echo`, 8 warm workers,
+same caps (`./bench/run-web-mode.sh`):
+
+| rate/s | basic p50/p95/p99 ms | basic app CPU / RAM | octane p50/p95/p99 ms | octane app CPU / RAM |
+|---:|---:|---:|---:|---:|
+| 25 | 3.9/4.8/8.3 | 41% / 534 MiB | 4.5/6.1/9.8 | 13% / 541 MiB |
+| 100 | 3.3/4.7/16.8 | 34% / 540 MiB | 3.8/5.3/12.8 | 40% / 544 MiB |
+| 300 | 1.3/2.6/18.7 | 44% / 548 MiB | 1.4/2.7/18.6 | 54% / 557 MiB |
+
+Latency and RAM are effectively the same; Octane mainly provides Laravel's first-party
+request lifecycle and state hooks, not a speedup for this simple app. App-level
+static/global state is still not guaranteed to be isolated in either mode.
+
 ### Bundle, external env, writable storage
 
 `bootstrap/app.php` in the demo honours two supervisor-provided variables:

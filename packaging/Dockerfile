@@ -4,17 +4,22 @@ ARG PHP_VERSION=8.3.32
 
 # ---- 1. Laravel application + production Composer vendor -------------------
 FROM composer:2 AS appbuild
+ARG INSTALL_OCTANE_DEV=false
 WORKDIR /app
 
 COPY demo-app/composer.json demo-app/composer.lock ./
-RUN composer install \
-        --no-dev \
-        --no-interaction \
-        --no-scripts \
-        --no-progress \
-        --prefer-dist \
-        --optimize-autoloader \
-        --ignore-platform-reqs
+# Production builds exclude dev dependencies. The smoke/CI build sets
+# INSTALL_OCTANE_DEV=true so the optional Octane mode can be exercised; the
+# Cloud/production image never installs it.
+RUN if [ "$INSTALL_OCTANE_DEV" = "true" ]; then \
+        composer install \
+            --no-interaction --no-scripts --no-progress --prefer-dist \
+            --optimize-autoloader --ignore-platform-reqs; \
+    else \
+        composer install \
+            --no-dev --no-interaction --no-scripts --no-progress --prefer-dist \
+            --optimize-autoloader --ignore-platform-reqs; \
+    fi
 
 COPY demo-app/ ./
 COPY bridge/ ./bridge/

@@ -1,0 +1,12 @@
+{
+  "mode": "basic",
+  "base_url": "http://127.0.0.1:18084",
+  "configured_mode": "basic",
+  "resolved_mode": "basic",
+  "rates": [
+    25.0,
+    100.0,
+    300.0
+  ],
+  "duration": "15s"
+}

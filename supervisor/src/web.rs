@@ -36,6 +36,7 @@ pub struct Health {
     pub queue_name: String,
     pub schedule_enabled: bool,
     pub web_max_requests: usize,
+    pub web_mode: String,
 }
 
 /// Warm PHP web worker connections.
@@ -114,6 +115,7 @@ impl WorkerPool {
 pub struct WebState {
     pub pool: Arc<WorkerPool>,
     pub public_dir: PathBuf,
+    pub mode_file: PathBuf,
     pub next_id: Arc<AtomicU64>,
     pub health: Health,
 }
@@ -129,8 +131,15 @@ async fn health(State(state): State<WebState>) -> Json<serde_json::Value> {
     // Busy workers are checked out of the idle list but still connected.
     let connected = state.pool.connected() > 0;
 
+    let resolved_mode = std::fs::read_to_string(&state.mode_file)
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "unknown".to_string());
+
     let mut value = serde_json::to_value(&state.health).unwrap_or_default();
     value["web_worker_connected"] = serde_json::json!(connected);
+    value["web_mode_resolved"] = serde_json::json!(resolved_mode);
     Json(value)
 }
 
@@ -193,10 +202,7 @@ async fn dispatch(State(state): State<WebState>, request: Request<Body>) -> Resp
                 "web bridge error for {method} {}: {error}",
                 rpc.uri
             ));
-            text(
-                StatusCode::BAD_GATEWAY,
-                format!("web bridge error: {error}"),
-            )
+            text(StatusCode::BAD_GATEWAY, BAD_GATEWAY_BODY)
         }
     }
 }
@@ -266,14 +272,18 @@ async fn forward(state: &WebState, rpc: &RpcRequest) -> anyhow::Result<RpcRespon
     }
 }
 
+/// Body for bridge failures. Details such as PHP exception messages are logged,
+/// never sent to the client.
+const BAD_GATEWAY_BODY: &str = "Bad Gateway";
+
 fn build_response(response: RpcResponse) -> Response {
     if !response.ok {
-        return text(
-            StatusCode::BAD_GATEWAY,
-            response
-                .error
-                .unwrap_or_else(|| "php web worker returned an error".to_string()),
-        );
+        log(format!(
+            "php web worker error for request {:?}: {}",
+            response.id,
+            response.error.as_deref().unwrap_or("unknown error")
+        ));
+        return text(StatusCode::BAD_GATEWAY, BAD_GATEWAY_BODY);
     }
 
     let status = response
@@ -372,6 +382,7 @@ mod tests {
         WebState {
             pool,
             public_dir: PathBuf::from("/nonexistent"),
+            mode_file: PathBuf::new(),
             next_id: Arc::new(AtomicU64::new(1)),
             health: Health {
                 status: "ok",
@@ -383,6 +394,7 @@ mod tests {
                 queue_name: String::new(),
                 schedule_enabled: false,
                 web_max_requests: 500,
+                web_mode: "auto".to_string(),
             },
         }
     }
@@ -415,6 +427,23 @@ mod tests {
                 }
             }
         });
+    }
+
+    #[tokio::test]
+    async fn worker_errors_are_logged_but_not_sent_to_the_client() {
+        let response = build_response(RpcResponse {
+            id: Some(1),
+            ok: false,
+            status: None,
+            headers: BTreeMap::new(),
+            body: None,
+            error: Some("PDOException: SQLSTATE[HY000] secret-host".to_string()),
+            retiring: false,
+        });
+
+        assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
+        let body = axum::body::to_bytes(response.into_body(), 1024).await.unwrap();
+        assert_eq!(&body[..], BAD_GATEWAY_BODY.as_bytes());
     }
 
     #[tokio::test]

@@ -27,6 +27,8 @@ services:
     build:
       context: .
       dockerfile: packaging/Dockerfile
+      args:
+        INSTALL_OCTANE_DEV: "${INSTALL_OCTANE_DEV:-false}"
     depends_on:
       mysql:
         condition: service_healthy
@@ -43,8 +45,9 @@ services:
       QUEUE_NAME: default
       QUEUE_POOLS: "${QUEUE_POOLS:-}"
       QUEUE_TRIES: "3"
-      WEB_WORKERS: "1"
+      WEB_WORKERS: "${WEB_WORKERS:-1}"
       WEB_MAX_REQUESTS: "${WEB_MAX_REQUESTS:-500}"
+      WEB_MODE: "${WEB_MODE:-auto}"
     volumes:
       - ${SMOKE_ENV_FILE:-./demo.env}:/config/app.env:ro
       - app-state:/data

@@ -57,3 +57,14 @@ server timestamps, not from k6 request duration.
   concurrently.
 
 See `bench/results/summary.md` for the latest run and `../README.md` for the interpretation.
+
+## Warm mode comparison (basic vs Octane)
+
+```bash
+./bench/run-web-mode.sh      # WEB_MODE=basic then octane, k6 /api/echo 25/100/300
+```
+
+It builds the smoke image with Octane dev dependencies (`INSTALL_OCTANE_DEV=true`), runs the
+same 8-worker app in `WEB_MODE=basic` and `WEB_MODE=octane`, and writes
+`bench/results/web-modes/summary.md` with p95, dropped iterations, CPU and RAM. The production
+image is unchanged and still excludes Octane.

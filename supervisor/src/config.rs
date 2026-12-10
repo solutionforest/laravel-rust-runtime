@@ -22,6 +22,7 @@ pub struct Config {
     pub queue_tries: u32,
     pub queue_timeout: u32,
     pub queue_sleep: u32,
+    pub web_mode: String,
     pub web_workers: usize,
     pub web_max_requests: usize,
     pub schedule_enabled: bool,
@@ -95,6 +96,11 @@ impl Config {
             env_or("QUEUE_NAME", "default"),
             &env_or("QUEUE_WORKERS", "1"),
         )?;
+        let web_mode = match env_or("WEB_MODE", "auto").to_ascii_lowercase().as_str() {
+            "basic" => "basic".to_string(),
+            "octane" => "octane".to_string(),
+            _ => "auto".to_string(),
+        };
         let web_workers = env_or("WEB_WORKERS", "1")
             .parse::<usize>()
             .context("WEB_WORKERS must be an integer")?
@@ -150,6 +156,7 @@ impl Config {
             queue_tries,
             queue_timeout,
             queue_sleep,
+            web_mode,
             web_workers,
             web_max_requests,
             schedule_enabled: env_bool("SCHEDULE_ENABLED", true),
@@ -172,6 +179,10 @@ impl Config {
 
     pub fn socket_path(&self) -> PathBuf {
         self.runtime_dir().join("web.sock")
+    }
+
+    pub fn web_mode_file(&self) -> PathBuf {
+        self.runtime_dir().join("web-mode")
     }
 }
 
