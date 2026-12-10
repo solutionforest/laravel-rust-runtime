@@ -36,6 +36,7 @@ pub struct Health {
     pub queue_name: String,
     pub schedule_enabled: bool,
     pub web_max_requests: usize,
+    pub web_mode: String,
 }
 
 /// Warm PHP web worker connections.
@@ -114,6 +115,7 @@ impl WorkerPool {
 pub struct WebState {
     pub pool: Arc<WorkerPool>,
     pub public_dir: PathBuf,
+    pub mode_file: PathBuf,
     pub next_id: Arc<AtomicU64>,
     pub health: Health,
 }
@@ -129,8 +131,15 @@ async fn health(State(state): State<WebState>) -> Json<serde_json::Value> {
     // Busy workers are checked out of the idle list but still connected.
     let connected = state.pool.connected() > 0;
 
+    let resolved_mode = std::fs::read_to_string(&state.mode_file)
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "unknown".to_string());
+
     let mut value = serde_json::to_value(&state.health).unwrap_or_default();
     value["web_worker_connected"] = serde_json::json!(connected);
+    value["web_mode_resolved"] = serde_json::json!(resolved_mode);
     Json(value)
 }
 
@@ -372,6 +381,7 @@ mod tests {
         WebState {
             pool,
             public_dir: PathBuf::from("/nonexistent"),
+            mode_file: PathBuf::new(),
             next_id: Arc::new(AtomicU64::new(1)),
             health: Health {
                 status: "ok",
@@ -383,6 +393,7 @@ mod tests {
                 queue_name: String::new(),
                 schedule_enabled: false,
                 web_max_requests: 500,
+                web_mode: "auto".to_string(),
             },
         }
     }

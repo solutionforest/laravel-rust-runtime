@@ -25,18 +25,34 @@ export SMOKE_ENV_FILE
 export WEB_WORKERS=1
 export WEB_MAX_REQUESTS=0
 
-echo "[smoke] resetting volumes for a deterministic first-boot extraction"
-docker compose down -v --remove-orphans >/dev/null 2>&1 || true
+MODES="${SMOKE_WEB_MODES:-basic}"
+case ",$MODES," in
+  *,octane,*) export INSTALL_OCTANE_DEV=true ;;
+  *) export INSTALL_OCTANE_DEV=false ;;
+esac
 
-echo "[smoke] build + start: docker compose up -d --build"
-docker compose up -d --build
-
-echo "[smoke] running assertions"
 export BASE="${BASE:-http://127.0.0.1:${APP_PORT:-8080}}"
-set +e
-python3 smoke_test.py
-STATUS=$?
-set -e
+STATUS=0
+
+for mode in $(echo "$MODES" | tr ',' ' '); do
+  echo "[smoke] mode=$mode: resetting volumes for a deterministic first-boot extraction"
+  docker compose down -v --remove-orphans >/dev/null 2>&1 || true
+
+  echo "[smoke] mode=$mode: build + start (INSTALL_OCTANE_DEV=$INSTALL_OCTANE_DEV)"
+  WEB_MODE="$mode" docker compose up -d --build
+  export WEB_MODE="$mode"
+
+  echo "[smoke] mode=$mode: running assertions"
+  set +e
+  python3 smoke_test.py
+  mode_status=$?
+  set -e
+
+  if [ "$mode_status" -ne 0 ]; then
+    STATUS="$mode_status"
+    break
+  fi
+done
 
 if [[ "$TEARDOWN" == "1" ]]; then
   echo "[smoke] tearing down"

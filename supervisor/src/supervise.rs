@@ -86,7 +86,10 @@ pub fn web_command(cfg: &Config, release: &ReleaseInfo) -> Command {
         .arg(&release.bridge)
         .arg(format!("--socket={}", cfg.socket_path().display()));
     child_env(&mut command, cfg);
-    command.env("WEB_MAX_REQUESTS", cfg.web_max_requests.to_string());
+    command
+        .env("WEB_MAX_REQUESTS", cfg.web_max_requests.to_string())
+        .env("WEB_MODE", &cfg.web_mode)
+        .env("WEB_MODE_FILE", cfg.web_mode_file());
     command
 }
 

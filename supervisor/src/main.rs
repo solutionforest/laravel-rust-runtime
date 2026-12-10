@@ -124,10 +124,11 @@ async fn main() -> Result<()> {
         )
     ));
     log(format!(
-        "target: arch={} expected_php={} queue_connection={} web_workers={} web_max_requests={} schedule={}",
+        "target: arch={} expected_php={} queue_connection={} web_mode={} web_workers={} web_max_requests={} schedule={}",
         std::env::consts::ARCH,
         cfg.expected_php,
         cfg.queue_connection,
+        cfg.web_mode,
         cfg.web_workers,
         cfg.web_max_requests,
         cfg.schedule_enabled
@@ -225,11 +226,13 @@ async fn main() -> Result<()> {
             .join(","),
         schedule_enabled: cfg.schedule_enabled,
         web_max_requests: cfg.web_max_requests,
+        web_mode: cfg.web_mode.clone(),
     };
 
     let state = web::WebState {
         pool,
         public_dir: release.public_dir.clone(),
+        mode_file: cfg.web_mode_file(),
         next_id: Arc::new(AtomicU64::new(1)),
         health,
     };

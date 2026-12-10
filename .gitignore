@@ -13,3 +13,4 @@
 **/.DS_Store
 /bench/results/*/raw/*.export.json
 /.smoke.env
+__pycache__/
