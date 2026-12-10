@@ -3,10 +3,22 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-if [[ $(uname -s) != Linux || $(uname -m) != x86_64 ]]; then
-  echo "The embedded cloud build requires Linux x86_64." >&2
-  exit 1
-fi
+platform="$(uname -s)/$(uname -m)"
+case "$platform" in
+  Linux/x86_64)
+    php_arch=x86_64
+    php_digest=d7ff2bc40846f4efed2757e5929f7469c96f672fbf33eb4bb80cd695534750fe
+    ;;
+  Linux/aarch64)
+    php_arch=aarch64
+    php_digest=e7644c646a62c44627d00e3deff498eeb943814adcc948b3de42a8ebfe07aaf2
+    ;;
+  *)
+    echo "Unsupported embedded cloud build platform: $platform" >&2
+    exit 1
+    ;;
+esac
+echo "Building embedded PHP for $platform"
 
 artifacts="$PWD/dist/cloud"
 mkdir -p "$artifacts"
@@ -20,8 +32,8 @@ download() {
   fi
 }
 
-download https://dl.static-php.dev/static-php-cli/common/php-8.3.32-cli-linux-x86_64.tar.gz \
-  "$artifacts/php.tar.gz" d7ff2bc40846f4efed2757e5929f7469c96f672fbf33eb4bb80cd695534750fe
+download "https://dl.static-php.dev/static-php-cli/common/php-8.3.32-cli-linux-$php_arch.tar.gz" \
+  "$artifacts/php.tar.gz" "$php_digest"
 download https://getcomposer.org/download/2.8.12/composer.phar \
   "$artifacts/composer.phar" f446ea719708bb85fcbf4ef18def5d0515f1f9b4d703f6d820c9c1656e10a2f2
 tar -xzf "$artifacts/php.tar.gz" -C "$artifacts" php

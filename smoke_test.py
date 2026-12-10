@@ -31,7 +31,10 @@ def record(ok, name, detail=""):
 
 def http(path, method="GET", body=None, headers=None, timeout=15):
     data = None
-    req_headers = {"Accept": "application/json"}
+    req_headers = {
+        "Accept": "application/json",
+        "User-Agent": "Laravel-Rust-Runtime-Smoke/1.0",
+    }
     if body is not None:
         data = json.dumps(body).encode()
         req_headers["Content-Type"] = "application/json"

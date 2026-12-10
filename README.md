@@ -224,7 +224,7 @@ APP_ENV_FILE=./demo.env HTTP_LISTEN=0.0.0.0:8080 \
 
 ## Laravel Cloud
 
-Build the Linux x86_64 binary from the repository root with
+Build the Linux binary on x86_64 or ARM64 from the repository root with
 `bash packaging/build-cloud.sh`. It embeds the production Laravel ZIP and static PHP
 8.3.32. Use `/var/www/bin/laravel-runtime-supervisor` as the Laravel Cloud start command.
 The runtime binds to `[::]:$PORT` and loads Laravel settings from the process environment.

@@ -12,7 +12,7 @@ def main():
         "warm PHP connection",
         timeout=120,
     )
-    assert health["target_arch"] == "x86_64"
+    assert health["target_arch"] in ("x86_64", "aarch64")
     assert health["queue_connection"] == "database"
     assert health["schedule_enabled"]
 
