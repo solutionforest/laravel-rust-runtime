@@ -31,6 +31,7 @@ pub struct Config {
     pub expected_php: String,
     pub fastcgi_docroot: PathBuf,
     pub php_fpm_bin: PathBuf,
+    pub manage_php_fpm: bool,
 }
 
 fn env_or(key: &str, default: &str) -> String {
@@ -172,6 +173,7 @@ impl Config {
             expected_php: env_or("EXPECTED_PHP_VERSION", "8.3.32"),
             fastcgi_docroot: PathBuf::from(env_or("FASTCGI_DOCROOT", "/var/www/html")),
             php_fpm_bin: PathBuf::from(env_or("PHP_FPM_BIN", "/usr/local/sbin/php-fpm")),
+            manage_php_fpm: env_bool("MANAGE_PHP_FPM", true),
         })
     }
 

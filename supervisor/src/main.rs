@@ -99,16 +99,22 @@ async fn run_fastcgi(cfg: Arc<Config>) -> Result<()> {
     prepare_dirs(&cfg)?;
 
     let socket = cfg.fastcgi_socket();
-    let _ = fs::remove_file(&socket);
+    if cfg.manage_php_fpm {
+        let _ = fs::remove_file(&socket);
+    }
 
     let shutdown = Arc::new(AtomicBool::new(false));
     let registry = Arc::new(Registry::new());
 
-    tokio::spawn(supervise::run_php_fpm(
-        cfg.clone(),
-        registry.clone(),
-        shutdown.clone(),
-    ));
+    if cfg.manage_php_fpm {
+        tokio::spawn(supervise::run_php_fpm(
+            cfg.clone(),
+            registry.clone(),
+            shutdown.clone(),
+        ));
+    } else {
+        log("php-fpm: MANAGE_PHP_FPM=false, expecting an external PHP-FPM");
+    }
 
     let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
     loop {
@@ -158,7 +164,9 @@ async fn run_fastcgi(cfg: Arc<Config>) -> Result<()> {
     registry.signal_all(libc::SIGKILL);
 
     server.abort();
-    let _ = fs::remove_file(&socket);
+    if cfg.manage_php_fpm {
+        let _ = fs::remove_file(&socket);
+    }
     log("supervisor stopped");
 
     Ok(())
