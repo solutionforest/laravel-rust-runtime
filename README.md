@@ -3,6 +3,7 @@
 [![CI](https://github.com/solutionforest/laravel-rust-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/solutionforest/laravel-rust-runtime/actions/workflows/ci.yml)
 [![Live Cloud Demo](https://img.shields.io/badge/Live%20Demo-Laravel%20Cloud-FF2D20?logo=laravel&logoColor=white)](https://laravel-rust-runtime-demo-mcihos.laravel.cloud/)
 [![Status: Proof of Concept](https://img.shields.io/badge/Status-Proof%20of%20Concept-orange)](#highlights)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 > [!IMPORTANT]
 > **Proof of Concept (PoC)** — This repository proves that a Rust supervisor can bundle and run a Laravel application (**Web + Queue + Schedule**) from a single `app.zip` and static PHP binary, plus optionally front PHP-FPM over FastCGI for WordPress. It is **not** a drop-in production runtime; validate your app's PHP extensions, public assets, and stateful code before deploying.
@@ -547,3 +548,7 @@ Use the dropped iterations and backlog when interpreting the percentiles.
   native control path are in place to compare against.
 - Change the external `app.zip` and restart to load a new release. Live bundle
   reload and zero-downtime switching remain future work.
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).
