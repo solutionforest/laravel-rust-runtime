@@ -14,7 +14,6 @@ use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
 use tokio::net::UnixListener;
-use tokio::sync::Mutex;
 use tokio::time::sleep;
 
 use config::Config;
@@ -43,7 +42,7 @@ fn prepare_dirs(cfg: &Config) -> Result<()> {
 
 async fn accept_loop(
     listener: UnixListener,
-    conns: Arc<Mutex<Vec<tokio::net::UnixStream>>>,
+    pool: Arc<web::WorkerPool>,
     shutdown: Arc<AtomicBool>,
 ) {
     loop {
@@ -51,9 +50,8 @@ async fn accept_loop(
             accepted = listener.accept() => {
                 match accepted {
                     Ok((stream, _)) => {
-                        let mut pool = conns.lock().await;
-                        pool.push(stream);
-                        log(format!("web: PHP web worker connected (pool size {})", pool.len()));
+                        let connected = pool.add(stream).await;
+                        log(format!("web: PHP web worker connected ({connected} connected)"));
                     }
                     Err(error) => {
                         log(format!("web: accept error: {error}"));
@@ -140,9 +138,9 @@ async fn main() -> Result<()> {
 
     let shutdown = Arc::new(AtomicBool::new(false));
     let registry = Arc::new(Registry::new());
-    let conns = Arc::new(Mutex::new(Vec::new()));
+    let pool = Arc::new(web::WorkerPool::new());
 
-    tokio::spawn(accept_loop(listener, conns.clone(), shutdown.clone()));
+    tokio::spawn(accept_loop(listener, pool.clone(), shutdown.clone()));
 
     for index in 0..cfg.web_workers {
         tokio::spawn(supervise::run_service(
@@ -187,7 +185,7 @@ async fn main() -> Result<()> {
     };
 
     let state = web::WebState {
-        conns,
+        pool,
         public_dir: release.public_dir.clone(),
         next_id: Arc::new(AtomicU64::new(1)),
         health,
