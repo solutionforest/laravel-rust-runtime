@@ -23,6 +23,7 @@ pub struct Config {
     pub queue_timeout: u32,
     pub queue_sleep: u32,
     pub web_workers: usize,
+    pub web_max_requests: usize,
     pub schedule_enabled: bool,
     pub run_migrations: bool,
     pub expected_php: String,
@@ -98,6 +99,9 @@ impl Config {
             .parse::<usize>()
             .context("WEB_WORKERS must be an integer")?
             .max(1);
+        let web_max_requests = env_or("WEB_MAX_REQUESTS", "500")
+            .parse::<usize>()
+            .context("WEB_MAX_REQUESTS must be a non-negative integer")?;
 
         let (app_zip, php_bin, state_default) = match embedded_dir {
             Some(directory) => (
@@ -147,6 +151,7 @@ impl Config {
             queue_timeout,
             queue_sleep,
             web_workers,
+            web_max_requests,
             schedule_enabled: env_bool("SCHEDULE_ENABLED", true),
             run_migrations: env_bool("RUN_MIGRATIONS", true),
             expected_php: env_or("EXPECTED_PHP_VERSION", "8.3.32"),

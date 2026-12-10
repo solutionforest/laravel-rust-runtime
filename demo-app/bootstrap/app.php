@@ -12,7 +12,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // The demo dispatches jobs from browser fetch() without a CSRF token.
-        $middleware->validateCsrfTokens(except: ['api/*']);
+        $middleware->validateCsrfTokens(except: ['api/*', 'test/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

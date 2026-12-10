@@ -124,11 +124,12 @@ async fn main() -> Result<()> {
         )
     ));
     log(format!(
-        "target: arch={} expected_php={} queue_connection={} web_workers={} schedule={}",
+        "target: arch={} expected_php={} queue_connection={} web_workers={} web_max_requests={} schedule={}",
         std::env::consts::ARCH,
         cfg.expected_php,
         cfg.queue_connection,
         cfg.web_workers,
+        cfg.web_max_requests,
         cfg.schedule_enabled
     ));
 
@@ -223,6 +224,7 @@ async fn main() -> Result<()> {
             .collect::<Vec<_>>()
             .join(","),
         schedule_enabled: cfg.schedule_enabled,
+        web_max_requests: cfg.web_max_requests,
     };
 
     let state = web::WebState {

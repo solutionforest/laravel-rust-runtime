@@ -8,9 +8,13 @@ Run from the repository root after `docker compose up -d --build`:
 It covers: HTML + static asset + JSON echo through Rust -> PHP IPC, a basic job,
 a retry-then-succeed job, a failing job written to failed_jobs, a long job that
 does not block the web path, the Rust-driven scheduled task, queue worker
-respawn after SIGKILL, and bundle reuse after an app restart.
+respawn after SIGKILL, and bundle reuse after an app restart. It also runs the
+warm-worker isolation suite (cookies/sessions, form + multipart upload, locale and
+auth reset, multiple Set-Cookie, forwarded client IP/scheme) and checks worker
+recycling with WEB_MAX_REQUESTS=5.
 """
 
+import hashlib
 import json
 import os
 import subprocess
@@ -18,6 +22,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from http.cookiejar import CookieJar
 
 BASE = os.environ.get("BASE", "http://127.0.0.1:8080")
 RESULTS = []
@@ -53,6 +58,71 @@ def http(path, method="GET", body=None, headers=None, timeout=15):
 
 def lower_headers(headers):
     return {key.lower(): value for key, value in headers.items()}
+
+
+class Client:
+    """Minimal HTTP client with its own cookie jar (one per simulated user)."""
+
+    def __init__(self, base=None):
+        self.base = base or BASE
+        self.jar = CookieJar()
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
+
+    def request(self, path, method="GET", body=None, headers=None, timeout=25):
+        data = None
+        req_headers = {
+            "Accept": "application/json",
+            "User-Agent": "Laravel-Rust-Runtime-Smoke/1.0",
+        }
+        if isinstance(body, dict):
+            data = json.dumps(body).encode()
+            req_headers["Content-Type"] = "application/json"
+        elif isinstance(body, (bytes, bytearray)):
+            data = bytes(body)
+        if headers:
+            req_headers.update(headers)
+
+        request = urllib.request.Request(self.base + path, data=data, headers=req_headers, method=method)
+        try:
+            with self.opener.open(request, timeout=timeout) as response:
+                return response.status, response.headers, response.read()
+        except urllib.error.HTTPError as error:
+            return error.code, error.headers, error.read()
+        except Exception as error:  # noqa: BLE001
+            return None, {}, str(error).encode()
+
+    def json(self, path, **kwargs):
+        status, _, body = self.request(path, **kwargs)
+        try:
+            return status, (json.loads(body) if body else {})
+        except Exception:  # noqa: BLE001
+            return status, {}
+
+
+def multipart_body(fields, files):
+    boundary = "----laravelrust" + str(int(time.time() * 1000))
+    chunks = []
+    for name, value in fields.items():
+        chunks.append(
+            f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode()
+        )
+    for name, (filename, content, mime) in files.items():
+        chunks.append(
+            f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; filename="{filename}"\r\n'
+            f'Content-Type: {mime}\r\n\r\n'.encode()
+        )
+        chunks.append(content + b"\r\n")
+    chunks.append(f"--{boundary}--\r\n".encode())
+    return boundary, b"".join(chunks)
+
+
+def compose_logs(service="app"):
+    result = subprocess.run(
+        ["docker", "compose", "logs", "--no-color", service],
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout
 
 
 def jpeg_dimensions(data):
@@ -316,6 +386,125 @@ def main():
     health = get_json("/healthz") or {}
     record(health.get("release_reused") is True, "restart: cached bundle reused (no re-extraction)", health.get("release_reused"))
     record(bool(get_json("/api/status")), "restart: app still serving after bundle reuse")
+
+    # 12. Request isolation on one warm worker (WEB_WORKERS=1 in docker-compose).
+    client_a = Client()
+    client_b = Client()
+    guest = Client()
+    guest_after_boom = Client()
+
+    st, _ = client_a.json("/test/login/alice", method="POST")
+    st, me = client_a.json("/test/me")
+    record(st == 200 and me.get("user") == "alice@example.test", "isolation: A login then /test/me is A", me)
+
+    client_b.json("/test/login/bob", method="POST")
+    st, me = client_b.json("/test/me")
+    record(st == 200 and me.get("user") == "bob@example.test", "isolation: B login then /test/me is B", me)
+
+    st, me = guest.json("/test/me")
+    record(st == 200 and me.get("guest") is True, "isolation: no cookie is guest", me)
+
+    st, me = client_a.json("/test/me")
+    record(st == 200 and me.get("user") == "alice@example.test", "isolation: A session survives B and guest requests", me)
+
+    st, loc = client_a.json("/test/locale")
+    default_locale = loc.get("locale")
+    client_a.json("/test/locale/fr", method="POST")
+    st, loc = client_a.json("/test/locale")
+    record(
+        st == 200 and loc.get("locale") == default_locale,
+        "isolation: locale reset on the next request",
+        f"default={default_locale} got={loc.get('locale')}",
+    )
+
+    st, _, _ = guest_after_boom.request("/test/boom")
+    record(st == 500, "isolation: /test/boom returns 500", st)
+    st, me = guest_after_boom.json("/test/me")
+    record(st == 200 and me.get("guest") is True, "isolation: request after exception is clean guest", me)
+
+    upload_bytes = b"laravel-rust-isolation-upload-\x00\x01\x02"
+    boundary, body_bytes = multipart_body(
+        {"note": "hello"},
+        {"file": ("sample.bin", upload_bytes, "application/octet-stream")},
+    )
+    st, _, resp = client_a.request(
+        "/test/upload",
+        method="POST",
+        body=body_bytes,
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+    )
+    payload = json.loads(resp) if st == 200 and resp else {}
+    record(
+        st == 200
+        and payload.get("name") == "sample.bin"
+        and payload.get("size") == len(upload_bytes)
+        and payload.get("sha256") == hashlib.sha256(upload_bytes).hexdigest(),
+        "isolation: multipart upload name/size/sha256",
+        payload,
+    )
+
+    st, _, resp = client_a.request(
+        "/test/form",
+        method="POST",
+        body=b"alpha=one&beta=two+words&nested%5Bx%5D=3",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    form = json.loads(resp) if st == 200 and resp else {}
+    input_data = form.get("input", {})
+    record(
+        st == 200
+        and input_data.get("alpha") == "one"
+        and input_data.get("beta") == "two words"
+        and (input_data.get("nested") or {}).get("x") == "3",
+        "isolation: urlencoded form values",
+        input_data,
+    )
+
+    st, headers, _ = client_a.request("/test/cookies")
+    set_cookies = headers.get_all("Set-Cookie") if hasattr(headers, "get_all") else None
+    set_cookies = set_cookies or []
+    record(
+        st == 200
+        and any("isolation_a" in value for value in set_cookies)
+        and any("isolation_b" in value for value in set_cookies),
+        "isolation: multiple Set-Cookie preserved",
+        set_cookies,
+    )
+
+    st, info = client_a.json(
+        "/test/request",
+        headers={"X-Forwarded-For": "203.0.113.9", "X-Forwarded-Proto": "https"},
+    )
+    record(
+        st == 200 and info.get("ip") == "203.0.113.9" and info.get("secure") is True,
+        "bridge: client IP and scheme forwarded",
+        info,
+    )
+
+    # 13. WEB_MAX_REQUESTS recycling: one worker serves 5 then the supervisor
+    # replaces it; no request should see a 502.
+    env = os.environ.copy()
+    env["WEB_MAX_REQUESTS"] = "5"
+    subprocess.run(
+        ["docker", "compose", "up", "-d", "--force-recreate", "--no-deps", "app"],
+        env=env,
+        check=True,
+        capture_output=True,
+    )
+    wait_for(
+        lambda: (get_json("/healthz") or {}).get("web_worker_connected") is True,
+        "app healthy after WEB_MAX_REQUESTS=5",
+        120,
+    )
+    baseline = compose_logs().count("web-1: started pid")
+    codes = []
+    for _ in range(20):
+        code, _, _ = http("/api/echo", method="POST", body={"ping": "pong"})
+        codes.append(code)
+    record(all(code == 200 for code in codes), "recycle: 20 requests all 200 with WEB_MAX_REQUESTS=5", codes)
+    after = compose_logs().count("web-1: started pid")
+    record(after - baseline >= 3, "recycle: supervisor replaced the warm worker", f"{baseline} -> {after}")
+    record(bool(get_json("/api/status")), "recycle: stack still serving after worker replacement")
 
     return finish()
 

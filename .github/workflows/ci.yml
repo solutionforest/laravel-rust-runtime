@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   build-and-smoke:
-    name: build + end-to-end smoke (self-hosted linux + docker)
+    name: build + smoke + warm-worker isolation (self-hosted linux + docker)
     # Self-hosted runner in the private network. Default expects the labels
     # `self-hosted` + `linux`, with Docker + Compose v2 + python3 installed.
     # Override without editing the workflow by setting the repo variable
@@ -41,7 +41,7 @@ jobs:
       - name: Clean any previous demo state
         run: docker compose down -v --remove-orphans || true
 
-      - name: Build, start and run the 28-check smoke test
+      - name: Build, start and run the smoke + isolation suite
         run: ./smoke-test.sh
 
       - name: Dump diagnostics on failure

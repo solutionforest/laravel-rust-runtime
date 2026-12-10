@@ -16,6 +16,15 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
+# Test routes are only registered outside production, so drive the smoke stack
+# with a copy of demo.env that sets APP_ENV=local.
+SMOKE_ENV_FILE="./.smoke.env"
+sed 's/^APP_ENV=.*/APP_ENV=local/' demo.env > "$SMOKE_ENV_FILE"
+export SMOKE_ENV_FILE
+# Keep one warm worker for the isolation checks, and do not recycle it mid-test.
+export WEB_WORKERS=1
+export WEB_MAX_REQUESTS=0
+
 echo "[smoke] resetting volumes for a deterministic first-boot extraction"
 docker compose down -v --remove-orphans >/dev/null 2>&1 || true
 
@@ -33,7 +42,7 @@ if [[ "$TEARDOWN" == "1" ]]; then
   echo "[smoke] tearing down"
   docker compose down -v --remove-orphans
 else
-  echo "[smoke] stack left running at http://localhost:8080 (docker compose logs -f app)"
+  echo "[smoke] stack left running at http://localhost:${APP_PORT:-8080} (docker compose logs -f app)"
 fi
 
 exit "$STATUS"

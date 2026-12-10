@@ -14,6 +14,10 @@ pub struct RpcRequest {
     pub uri: String,
     pub headers: BTreeMap<String, Vec<String>>,
     pub body: String,
+    #[serde(default)]
+    pub client_ip: Option<String>,
+    #[serde(default)]
+    pub scheme: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -29,6 +33,9 @@ pub struct RpcResponse {
     pub body: Option<String>,
     #[serde(default)]
     pub error: Option<String>,
+    /// True when the PHP worker will exit after this response (WEB_MAX_REQUESTS).
+    #[serde(default)]
+    pub retiring: bool,
 }
 
 pub async fn write_frame<W>(writer: &mut W, payload: &[u8]) -> io::Result<()>
