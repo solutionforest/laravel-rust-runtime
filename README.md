@@ -252,6 +252,39 @@ Latency and RAM are effectively the same; Octane mainly provides Laravel's first
 request lifecycle and state hooks, not a speedup for this simple app. App-level
 static/global state is still not guaranteed to be isolated in either mode.
 
+### Optional FastCGI mode (`WEB_KIND=fastcgi`) — WordPress demo
+
+For PHP applications that are not Laravel, the supervisor can run in **FastCGI mode**: Rust is
+the only public HTTP entry, speaks FastCGI to a supervised foreground **PHP-FPM** process over a
+private Unix socket, and PHP executes a real per-request script. This is intentionally different
+from the warm Laravel bridge: FPM reuses processes, but WordPress still loads its own `index.php`
+on every request.
+
+Routing rules:
+
+- an existing non-PHP file under the docroot → served directly by Rust as a static asset;
+- an existing `.php` file under the docroot → executed through FastCGI;
+- a `.php` file under `wp-content/uploads/` → **403** (uploads are data only);
+- directories → their `index.php` / `index.html`; missing paths → root `index.php`
+  (WordPress permalinks). The original URI, query string and body are preserved, redirects and
+  repeated `Set-Cookie` headers pass through, and multipart uploads go straight to PHP.
+
+The demo lives in `deploy/wordpress/` and uses a pinned **`wordpress:6.8.3-php8.3-fpm`** image
+(the build asserts `mysqli` and `gd` exist), MySQL 8.4, and separate data volumes. PHP-FPM runs
+8 workers on `/data/runtime/php-fpm.sock`; Rust supervises and restarts it when it dies.
+
+```bash
+./deploy/wordpress/smoke.sh          # reset + build + start + 16 checks
+./deploy/wordpress/smoke.sh --down   # tear down afterwards
+# manual: docker compose -p wordpress-demo -f deploy/wordpress/compose.yml up -d --build
+```
+
+Open <http://127.0.0.1:18090> (the smoke installs `admin` / `AdminPass123!`). Local verification:
+**16/16** WordPress checks — fresh DB install, homepage + theme CSS, wp-admin login with multiple
+`Set-Cookie`, unauthenticated redirect, pretty permalink, REST post creation, multipart image
+upload served as static data, uploads PHP blocked, and PHP-FPM kill → supervisor respawn. The
+existing Laravel suite still passes **72/72 basic** and **72/72 octane**.
+
 ### Bundle, external env, writable storage
 
 `bootstrap/app.php` in the demo honours two supervisor-provided variables:
