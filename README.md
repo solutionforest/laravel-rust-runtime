@@ -14,12 +14,31 @@
 
 ## Highlights
 
-- **Verified working end-to-end:** One command (`docker compose up --build`) or one embedded binary starts Laravel **Web + Queue + Schedule** from a single `app.zip` and external `.env`, with no Nginx, PHP-FPM, `supervisord`, or Linux `cron`.
+- **Primary benefit — simpler Laravel deployment and operations:** Bundle Laravel and static PHP together so **one Rust supervisor** manages startup, process supervision, per-queue worker quotas, crash auto-restart, and minute scheduling for **Web + Queue + Schedule** — with no Nginx, PHP-FPM, `supervisord`, or Linux `cron`. Native `dispatch()`, Job classes, retries, `failed_jobs`, and `Schedule` definitions stay untouched while DB, Redis, and secrets remain external.
+- **Most practical starting point — Queue + Schedule (`WEB_WORKERS=0`):** Keep your existing Laravel Web stack untouched and run one background service for native `php artisan queue:work` (with dedicated `QUEUE_POOLS`) and `php artisan schedule:run`. No Octane required; job speed still depends on Laravel and your backend, while operations drop separate worker and cron setups.
 - **10–14× lower HTTP echo latency than PHP-FPM:** Warm PHP workers cut `/api/echo` p95 from **40.6 ms** (Nginx + PHP-FPM at 25 req/s) to **4.5 ms**, sustain **300 req/s at ~2.5 ms p95 with zero drops**, and lift queued image-resize throughput from **34 to 82 jobs/s** at 120 jobs/s offered.
 - **Recommend Laravel Octane for warm Web (`WEB_MODE=octane`):** Provides Laravel's official per-request sandbox container and cleanup listeners at effectively identical latency and RAM to `basic`. For production Laravel Web deployments, **FrankenPHP + Laravel Octane** remains the recommended option (lower web RAM: **143 MiB vs 502 MiB**, higher saturation throughput, and first-party support).
-- **Strong fit for Queue + Schedule supervision (`WEB_WORKERS=0`):** Supervises native `php artisan queue:work` (including dedicated `QUEUE_POOLS`) and `php artisan schedule:run` without Octane or changing your existing Web stack.
 - **WordPress works via FastCGI (`WEB_KIND=fastcgi`), with no speed edge over Nginx:** Passes **16/16** smoke checks on WordPress 6.8.3 + PHP-FPM, but matches Nginx at **~100 req/s** dynamic FPM saturation (and trails Nginx at 10k static req/s under a 0.5 CPU cap). Treat it as a single-supervisor ops experiment, not a WordPress speedup.
 - **All tests run on GitHub-hosted runners (`ubuntu-latest`):** Rust unit tests, worker-only (`WEB_WORKERS=0`) checks, the embedded Cloud binary build, 72/72 Laravel smoke + isolation checks (`basic` + `octane`), and 16/16 WordPress FastCGI checks run automatically in [GitHub Actions](https://github.com/solutionforest/laravel-rust-runtime/actions/workflows/ci.yml).
+
+## How it compares to Laravel Horizon
+
+Queue worker supervision overlaps with [Laravel Horizon](https://laravel.com/docs/12.x/horizon),
+because both start per-queue workers and respawn processes that exit. The difference is scope
+and observability:
+
+| Capability | Rust supervisor (this repo) | Laravel Horizon |
+| --- | --- | --- |
+| **Managed processes** | **Whole Laravel runtime:** Web + Queue + Schedule (startup, respawn, graceful shutdown) | **Redis queues only** |
+| **Queue drivers** | Any native Laravel driver (`redis`, `database`, etc.) via `artisan queue:work` | Redis only |
+| **Worker allocation** | Fixed quotas per queue (`QUEUE_POOLS=image=4,default=4,high=2`) | Auto-balancing strategies |
+| **Dashboard & metrics** | Logs (`stdout`/`stderr`) + `/healthz` JSON | Web dashboard, throughput/wait metrics, retry UI |
+| **External dependencies** | DB, Redis, and secrets remain external; PHP/Laravel still executes requests and jobs | Requires Redis + external process supervisor (`supervisord` / systemd) |
+
+**Can you use both together?** Yes. If you rely on Horizon's dashboard and auto-balancing,
+keep Horizon as a dedicated queue service and disable queue workers on the Rust supervisor
+(`QUEUE_WORKERS=0` with `QUEUE_POOLS` unset) so Rust handles Web and/or Schedule only. Avoid
+consuming the same queue from both at once so Horizon can observe every job it processes.
 
 ## Workload summary
 
@@ -422,8 +441,9 @@ match its PHP and extension requirements.
 Prepare the database separately. Set `RUN_MIGRATIONS=true` only for an intended
 startup migration, such as on a fresh demo database. For queue-only replicas set
 `SCHEDULE_ENABLED=false`. Enable scheduling on one replica, or use Laravel's
-shared-cache `onOneServer()` on tasks that should run once. Keep Horizon if the
-deployment relies on its dashboard or balancing.
+shared-cache `onOneServer()` on tasks that should run once. If you keep Laravel
+Horizon for its dashboard or auto-balancing, disable queue workers here
+(`QUEUE_WORKERS=0` with `QUEUE_POOLS` unset) so only Horizon consumes those queues.
 
 ## Native (non-Docker) build
 
