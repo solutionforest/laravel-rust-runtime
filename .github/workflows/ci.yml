@@ -14,16 +14,52 @@ permissions:
   contents: read
 
 jobs:
-  build-and-smoke:
-    name: build + smoke + warm-worker isolation (self-hosted linux + docker)
-    # Self-hosted runner in the private network. Default expects the labels
-    # `self-hosted` + `linux`, with Docker + Compose v2 + python3 installed.
-    # Override without editing the workflow by setting the repo variable
-    # CI_RUNNER_LABELS, e.g. '["self-hosted","Linux","X64"]'.
-    runs-on: ${{ fromJSON(vars.CI_RUNNER_LABELS || '["self-hosted","linux"]') }}
-    timeout-minutes: 45
+  rust-and-worker-only:
+    name: Rust unit tests + worker-only supervisor
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
 
-    # Off-default host port so CI does not collide with anything already on 8080.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          rustc --version
+          cargo --version
+          python3 --version
+
+      - name: Run Rust unit tests
+        run: cargo test --locked
+
+      - name: Build supervisor and run worker-only test (WEB_WORKERS=0)
+        run: |
+          cargo build --locked
+          python3 -m unittest worker_only_test.py -v
+
+      - name: Run Clippy (informational)
+        run: cargo clippy --locked --all-targets
+
+  embedded-cloud-build:
+    name: Embedded Laravel Cloud binary build (linux/amd64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build embedded binary
+        run: bash packaging/build-cloud.sh
+
+      - name: Verify embedded binary artifact
+        run: ls -lh target/release/laravel-runtime-supervisor dist/app.zip
+
+  laravel-smoke:
+    name: Laravel Docker smoke + warm-worker isolation (basic + octane)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
     env:
       APP_PORT: "18080"
       SMOKE_WEB_MODES: "basic,octane"
@@ -39,11 +75,8 @@ jobs:
           docker compose version
           python3 --version
 
-      - name: Clean any previous demo state
-        run: docker compose down -v --remove-orphans || true
-
       - name: Build, start and run the smoke + isolation suite (basic + octane)
-        run: ./smoke-test.sh
+        run: ./smoke-test.sh --down
 
       - name: Dump diagnostics on failure
         if: failure()
@@ -54,3 +87,28 @@ jobs:
       - name: Teardown
         if: always()
         run: docker compose down -v --remove-orphans || true
+
+  wordpress-smoke:
+    name: WordPress FastCGI Docker smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    env:
+      WP_PORT: "18090"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build, start and run the WordPress FastCGI smoke suite
+        run: ./deploy/wordpress/smoke.sh --down
+
+      - name: Dump diagnostics on failure
+        if: failure()
+        run: |
+          docker compose -p wordpress-demo -f deploy/wordpress/compose.yml ps || true
+          docker compose -p wordpress-demo -f deploy/wordpress/compose.yml logs --no-color --tail=400 || true
+
+      - name: Teardown
+        if: always()
+        run: docker compose -p wordpress-demo -f deploy/wordpress/compose.yml down -v --remove-orphans || true
