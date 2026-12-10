@@ -1,5 +1,6 @@
 mod config;
 mod fastcgi;
+mod forwarded;
 mod ipc;
 mod release;
 mod scheduler;
@@ -89,7 +90,10 @@ async fn run_fastcgi(cfg: Arc<Config>) -> Result<()> {
     ));
 
     if !cfg.fastcgi_docroot.is_dir() {
-        bail!("FASTCGI_DOCROOT is not a directory: {}", cfg.fastcgi_docroot.display());
+        bail!(
+            "FASTCGI_DOCROOT is not a directory: {}",
+            cfg.fastcgi_docroot.display()
+        );
     }
     if cfg.php_fpm_bin.is_absolute() && !cfg.php_fpm_bin.is_file() {
         bail!("PHP-FPM binary not found at {}", cfg.php_fpm_bin.display());
@@ -137,6 +141,7 @@ async fn run_fastcgi(cfg: Arc<Config>) -> Result<()> {
     let state = fastcgi::FastCgiState {
         socket: socket.clone(),
         docroot: cfg.fastcgi_docroot.clone(),
+        trust_forwarded: cfg.trust_forwarded_headers,
         next_id: Arc::new(AtomicU64::new(1)),
         health,
     };
@@ -152,7 +157,13 @@ async fn run_fastcgi(cfg: Arc<Config>) -> Result<()> {
     ));
 
     let app = fastcgi::router(state);
-    let server = tokio::spawn(async move { axum::serve(tcp_listener, app).await });
+    let server = tokio::spawn(async move {
+        axum::serve(
+            tcp_listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await
+    });
 
     wait_for_signal().await;
     log("received shutdown signal, draining children");
@@ -230,13 +241,18 @@ async fn start_web(
         pool,
         public_dir: release.public_dir.clone(),
         mode_file: cfg.web_mode_file(),
+        trust_forwarded: cfg.trust_forwarded_headers,
         next_id: Arc::new(AtomicU64::new(1)),
         health,
     });
     log(format!("http: listening on http://{addr}"));
-    Ok(tokio::spawn(
-        async move { axum::serve(tcp_listener, app).await },
-    ))
+    Ok(tokio::spawn(async move {
+        axum::serve(
+            tcp_listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await
+    }))
 }
 
 #[tokio::main]

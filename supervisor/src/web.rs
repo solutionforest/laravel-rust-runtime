@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
+use std::net::SocketAddr;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::Body;
-use axum::extract::State;
+use axum::extract::{ConnectInfo, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, Request, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get};
@@ -116,6 +117,7 @@ pub struct WebState {
     pub pool: Arc<WorkerPool>,
     pub public_dir: PathBuf,
     pub mode_file: PathBuf,
+    pub trust_forwarded: bool,
     pub next_id: Arc<AtomicU64>,
     pub health: Health,
 }
@@ -143,7 +145,11 @@ async fn health(State(state): State<WebState>) -> Json<serde_json::Value> {
     Json(value)
 }
 
-async fn dispatch(State(state): State<WebState>, request: Request<Body>) -> Response {
+async fn dispatch(
+    State(state): State<WebState>,
+    peer: Option<ConnectInfo<SocketAddr>>,
+    request: Request<Body>,
+) -> Response {
     let method = request.method().clone();
     let path_and_query = request
         .uri()
@@ -158,24 +164,11 @@ async fn dispatch(State(state): State<WebState>, request: Request<Body>) -> Resp
     }
 
     let headers = collect_headers(request.headers());
-    let client_ip = headers
-        .get("x-forwarded-for")
-        .and_then(|values| values.first())
-        .and_then(|value| value.split(',').next())
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
-        .or_else(|| {
-            headers
-                .get("x-real-ip")
-                .and_then(|values| values.first())
-                .map(|value| value.trim().to_string())
-        });
-    let scheme = headers
-        .get("x-forwarded-proto")
-        .and_then(|values| values.first())
-        .and_then(|value| value.split(',').next())
-        .map(|value| value.trim().to_ascii_lowercase())
-        .filter(|value| value == "http" || value == "https");
+    let (client_ip, scheme) = crate::forwarded::client_info(
+        request.headers(),
+        peer.map(|info| info.0),
+        state.trust_forwarded,
+    );
 
     let body_bytes = match axum::body::to_bytes(request.into_body(), MAX_BODY_BYTES).await {
         Ok(bytes) => bytes,
@@ -191,8 +184,8 @@ async fn dispatch(State(state): State<WebState>, request: Request<Body>) -> Resp
         uri: path_and_query,
         headers,
         body: BASE64.encode(&body_bytes),
-        client_ip: Some(client_ip.unwrap_or_else(|| "127.0.0.1".to_string())),
-        scheme: Some(scheme.unwrap_or_else(|| "http".to_string())),
+        client_ip: Some(client_ip),
+        scheme: Some(scheme),
     };
 
     match forward(&state, &rpc).await {
@@ -383,6 +376,7 @@ mod tests {
             pool,
             public_dir: PathBuf::from("/nonexistent"),
             mode_file: PathBuf::new(),
+            trust_forwarded: false,
             next_id: Arc::new(AtomicU64::new(1)),
             health: Health {
                 status: "ok",
@@ -442,7 +436,9 @@ mod tests {
         });
 
         assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
-        let body = axum::body::to_bytes(response.into_body(), 1024).await.unwrap();
+        let body = axum::body::to_bytes(response.into_body(), 1024)
+            .await
+            .unwrap();
         assert_eq!(&body[..], BAD_GATEWAY_BODY.as_bytes());
     }
 

@@ -7,13 +7,14 @@
 //! SAPI, while Rust handles routing, static files and process supervision.
 
 use std::collections::BTreeMap;
+use std::net::SocketAddr;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::Body;
-use axum::extract::State;
+use axum::extract::{ConnectInfo, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, Request, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get};
@@ -50,6 +51,7 @@ pub struct Health {
 pub struct FastCgiState {
     pub socket: PathBuf,
     pub docroot: PathBuf,
+    pub trust_forwarded: bool,
     pub next_id: Arc<AtomicU64>,
     pub health: Health,
 }
@@ -75,14 +77,21 @@ async fn up() -> &'static str {
 
 enum Resolved {
     Static(PathBuf),
-    Php { script: PathBuf, script_name: String },
+    Php {
+        script: PathBuf,
+        script_name: String,
+    },
     FrontController,
     Redirect(String),
     Forbidden,
     NotFound,
 }
 
-async fn dispatch(State(state): State<FastCgiState>, request: Request<Body>) -> Response {
+async fn dispatch(
+    State(state): State<FastCgiState>,
+    peer: Option<ConnectInfo<SocketAddr>>,
+    request: Request<Body>,
+) -> Response {
     let method = request.method().clone();
     let path = request.uri().path().to_string();
     let query = request.uri().query().unwrap_or("").to_string();
@@ -92,7 +101,11 @@ async fn dispatch(State(state): State<FastCgiState>, request: Request<Body>) -> 
         .map(|value| value.as_str().to_string())
         .unwrap_or_else(|| path.clone());
     let headers = collect_headers(request.headers());
-    let (client_ip, scheme) = client_info(request.headers());
+    let (client_ip, scheme) = crate::forwarded::client_info(
+        request.headers(),
+        peer.map(|info| info.0),
+        state.trust_forwarded,
+    );
 
     let resolved = resolve(&state.docroot, &path, &query);
 
@@ -107,7 +120,10 @@ async fn dispatch(State(state): State<FastCgiState>, request: Request<Body>) -> 
     }
 
     let (script, script_name) = match resolve(&state.docroot, &path, &query) {
-        Resolved::Php { script, script_name } => (script, script_name),
+        Resolved::Php {
+            script,
+            script_name,
+        } => (script, script_name),
         Resolved::FrontController => {
             let script = state.docroot.join("index.php");
             if !script.is_file() {
@@ -146,14 +162,23 @@ async fn dispatch(State(state): State<FastCgiState>, request: Request<Body>) -> 
         body.len(),
     );
 
-    match timeout(FASTCGI_TIMEOUT, fastcgi_request(&state.socket, &params, &body)).await {
+    match timeout(
+        FASTCGI_TIMEOUT,
+        fastcgi_request(&state.socket, &params, &body),
+    )
+    .await
+    {
         Ok(Ok(response)) => build_response(response),
         Ok(Err(error)) => {
-            log(format!("fastcgi error for {method} {request_uri} (id {id}): {error}"));
+            log(format!(
+                "fastcgi error for {method} {request_uri} (id {id}): {error}"
+            ));
             text(StatusCode::BAD_GATEWAY, "Bad Gateway")
         }
         Err(_) => {
-            log(format!("fastcgi timeout for {method} {request_uri} (id {id})"));
+            log(format!(
+                "fastcgi timeout for {method} {request_uri} (id {id})"
+            ));
             text(StatusCode::GATEWAY_TIMEOUT, "Gateway Timeout")
         }
     }
@@ -170,24 +195,6 @@ fn collect_headers(headers: &HeaderMap) -> BTreeMap<String, Vec<String>> {
         }
     }
     collected
-}
-
-fn client_info(headers: &HeaderMap) -> (String, String) {
-    let client_ip = headers
-        .get("x-forwarded-for")
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.split(',').next())
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| "127.0.0.1".to_string());
-    let scheme = headers
-        .get("x-forwarded-proto")
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.split(',').next())
-        .map(|value| value.trim().to_ascii_lowercase())
-        .filter(|value| value == "http" || value == "https")
-        .unwrap_or_else(|| "http".to_string());
-    (client_ip, scheme)
 }
 
 fn percent_decode(input: &str) -> String {
@@ -219,7 +226,15 @@ fn resolve(docroot: &Path, uri_path: &str, query: &str) -> Resolved {
     let mut segments: Vec<String> = Vec::new();
     for component in Path::new(decoded.trim_start_matches('/')).components() {
         match component {
-            Component::Normal(segment) => segments.push(segment.to_string_lossy().into_owned()),
+            Component::Normal(segment) => {
+                let segment = segment.to_string_lossy().into_owned();
+                // Dotfiles (.git, .env, .htaccess, ...) are never served or run;
+                // `.well-known` stays public for ACME and similar protocols.
+                if segment.starts_with('.') && segment != ".well-known" {
+                    return Resolved::Forbidden;
+                }
+                segments.push(segment);
+            }
             Component::CurDir => {}
             _ => return Resolved::Forbidden,
         }
@@ -229,12 +244,26 @@ fn resolve(docroot: &Path, uri_path: &str, query: &str) -> Resolved {
     let candidate = docroot.join(&relative);
     let canonical_root = std::fs::canonicalize(docroot).unwrap_or_else(|_| docroot.to_path_buf());
 
+    // Symlinks must not lead outside the document root.
+    if let Ok(canonical) = std::fs::canonicalize(&candidate) {
+        if !canonical.starts_with(&canonical_root) {
+            return Resolved::Forbidden;
+        }
+    }
+
     if candidate.is_dir() {
         if !uri_path.ends_with('/') {
-            let location = if query.is_empty() {
-                format!("{uri_path}/")
+            // Build the target from the normalized path, so `//host` style input
+            // cannot become a protocol-relative redirect to another site.
+            let path = if relative.is_empty() {
+                "/".to_string()
             } else {
-                format!("{uri_path}/?{query}")
+                format!("/{relative}/")
+            };
+            let location = if query.is_empty() {
+                path
+            } else {
+                format!("{path}?{query}")
             };
             return Resolved::Redirect(location);
         }
@@ -290,7 +319,11 @@ async fn serve_static(file: &Path, head: bool) -> Response {
         Err(_) => return text(StatusCode::NOT_FOUND, "Not Found"),
     };
     let content_type = content_type_for(file);
-    let body = if head { Body::empty() } else { Body::from(data) };
+    let body = if head {
+        Body::empty()
+    } else {
+        Body::from(data)
+    };
     Response::builder()
         .status(StatusCode::OK)
         .header(axum::http::header::CONTENT_TYPE, content_type)
@@ -299,7 +332,11 @@ async fn serve_static(file: &Path, head: bool) -> Response {
 }
 
 fn content_type_for(path: &Path) -> &'static str {
-    match path.extension().and_then(|ext| ext.to_str()).map(|ext| ext.to_ascii_lowercase()) {
+    match path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(|ext| ext.to_ascii_lowercase())
+    {
         Some(ext) if ext == "css" => "text/css; charset=utf-8",
         Some(ext) if ext == "js" || ext == "mjs" => "text/javascript; charset=utf-8",
         Some(ext) if ext == "json" => "application/json; charset=utf-8",
@@ -366,7 +403,10 @@ fn build_params(
         ("REMOTE_ADDR".into(), client_ip.into()),
         ("REMOTE_PORT".into(), "0".into()),
         ("REQUEST_SCHEME".into(), scheme.into()),
-        ("HTTPS".into(), if scheme == "https" { "on" } else { "off" }.into()),
+        (
+            "HTTPS".into(),
+            if scheme == "https" { "on" } else { "off" }.into(),
+        ),
         ("REDIRECT_STATUS".into(), "200".into()),
         ("CONTENT_LENGTH".into(), body_length.to_string()),
         ("HTTP_HOST".to_string(), host),
@@ -386,7 +426,10 @@ fn build_params(
 
     for (name, values) in headers {
         let lower = name.to_ascii_lowercase();
-        if skip.contains(&lower.as_str()) {
+        // `Proxy` would become HTTP_PROXY (httpoxy), and names with `_` would
+        // collide with dash-separated ones (`X_Forwarded_For` vs
+        // `X-Forwarded-For`) once mapped to CGI variables. Nginx drops both.
+        if skip.contains(&lower.as_str()) || lower == "proxy" || lower.contains('_') {
             continue;
         }
         if lower == "content-type" {
@@ -629,4 +672,130 @@ fn text(status: StatusCode, message: impl Into<String>) -> Response {
 
 fn truncate(value: &str, limit: usize) -> String {
     value.chars().take(limit).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn docroot() -> tempfile::TempDir {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::write(root.path().join("index.php"), "<?php").unwrap();
+        std::fs::create_dir_all(root.path().join("wp-admin")).unwrap();
+        std::fs::write(root.path().join("wp-admin/index.php"), "<?php").unwrap();
+        std::fs::create_dir_all(root.path().join("wp-content/uploads")).unwrap();
+        std::fs::write(root.path().join("wp-content/uploads/shell.php"), "<?php").unwrap();
+        std::fs::write(root.path().join(".env"), "SECRET=1").unwrap();
+        std::fs::create_dir_all(root.path().join(".git")).unwrap();
+        std::fs::write(root.path().join(".git/config"), "").unwrap();
+        std::fs::write(root.path().join("style.css"), "body{}").unwrap();
+        root
+    }
+
+    #[test]
+    fn dotfiles_are_forbidden() {
+        let root = docroot();
+        for path in [
+            "/.env",
+            "/.git/config",
+            "/%2egit/config",
+            "/wp-admin/.htaccess",
+        ] {
+            assert!(
+                matches!(resolve(root.path(), path, ""), Resolved::Forbidden),
+                "{path}"
+            );
+        }
+    }
+
+    #[test]
+    fn php_in_uploads_is_not_executed() {
+        let root = docroot();
+        assert!(matches!(
+            resolve(root.path(), "/wp-content/uploads/shell.php", ""),
+            Resolved::Forbidden
+        ));
+    }
+
+    #[test]
+    fn directory_redirects_use_the_normalized_path() {
+        let root = docroot();
+        match resolve(root.path(), "//wp-admin", "a=1") {
+            Resolved::Redirect(location) => assert_eq!(location, "/wp-admin/?a=1"),
+            _ => panic!("expected a redirect"),
+        }
+    }
+
+    #[test]
+    fn symlinks_out_of_the_docroot_are_forbidden() {
+        let root = docroot();
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::write(outside.path().join("secret.txt"), "x").unwrap();
+        std::os::unix::fs::symlink(outside.path(), root.path().join("escape")).unwrap();
+
+        assert!(matches!(
+            resolve(root.path(), "/escape/", ""),
+            Resolved::Forbidden
+        ));
+        assert!(matches!(
+            resolve(root.path(), "/escape/secret.txt", ""),
+            Resolved::Forbidden
+        ));
+    }
+
+    #[test]
+    fn pretty_permalinks_and_static_files_resolve() {
+        let root = docroot();
+        assert!(matches!(
+            resolve(root.path(), "/hello-world/", ""),
+            Resolved::FrontController
+        ));
+        assert!(matches!(
+            resolve(root.path(), "/style.css", ""),
+            Resolved::Static(_)
+        ));
+        assert!(matches!(
+            resolve(root.path(), "/", ""),
+            Resolved::Php { .. }
+        ));
+    }
+
+    #[test]
+    fn proxy_and_underscore_headers_are_not_passed_to_php() {
+        let root = docroot();
+        let state = FastCgiState {
+            socket: PathBuf::new(),
+            docroot: root.path().to_path_buf(),
+            trust_forwarded: false,
+            next_id: Arc::new(AtomicU64::new(1)),
+            health: Health {
+                status: "ok",
+                web_kind: "fastcgi",
+                fpm_socket: String::new(),
+                docroot: String::new(),
+            },
+        };
+        let mut headers = BTreeMap::new();
+        headers.insert("proxy".to_string(), vec!["http://evil:8080".to_string()]);
+        headers.insert("x_forwarded_for".to_string(), vec!["1.2.3.4".to_string()]);
+        headers.insert("x-custom".to_string(), vec!["kept".to_string()]);
+
+        let params = build_params(
+            &state,
+            &root.path().join("index.php"),
+            "/index.php",
+            &Method::GET,
+            "/",
+            "",
+            &headers,
+            "198.51.100.7",
+            "http",
+            0,
+        );
+        let names: Vec<&str> = params.iter().map(|(name, _)| name.as_str()).collect();
+
+        assert!(!names.contains(&"HTTP_PROXY"));
+        assert!(!names.contains(&"HTTP_X_FORWARDED_FOR"));
+        assert!(names.contains(&"HTTP_X_CUSTOM"));
+    }
 }

@@ -48,6 +48,8 @@ services:
       WEB_WORKERS: "${WEB_WORKERS:-1}"
       WEB_MAX_REQUESTS: "${WEB_MAX_REQUESTS:-500}"
       WEB_MODE: "${WEB_MODE:-auto}"
+      # The smoke test sends X-Forwarded-* as if a trusted proxy sat in front.
+      TRUST_FORWARDED_HEADERS: "${TRUST_FORWARDED_HEADERS:-true}"
     volumes:
       - ${SMOKE_ENV_FILE:-./demo.env}:/config/app.env:ro
       - app-state:/data

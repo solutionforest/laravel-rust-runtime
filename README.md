@@ -165,9 +165,12 @@ The worker prepares a new request and resets selected Laravel state after handli
   parameters; `multipart/form-data` is parsed into fields plus `UploadedFile` objects
   (test mode) written to a worker temp dir and deleted after the request. Bodies are capped
   at the Rust 16 MiB limit.
-- **Client data**: Rust passes the client IP and scheme (from `X-Forwarded-For` /
-  `X-Forwarded-Proto`, falling back to `127.0.0.1` / `http`); PHP sets `REMOTE_ADDR`,
-  `HTTPS`, `SERVER_PORT` and `REQUEST_SCHEME` accordingly.
+- **Client data**: Rust passes the client IP and scheme; PHP sets `REMOTE_ADDR`,
+  `HTTPS`, `SERVER_PORT` and `REQUEST_SCHEME` accordingly. By default these are the TCP
+  peer address and `http`, because clients can forge `X-Forwarded-*` headers. Behind a
+  reverse proxy that appends to them (Laravel Cloud, a load balancer, a CDN), set
+  `TRUST_FORWARDED_HEADERS=true`. Rust then uses the right-most `X-Forwarded-For` entry and
+  `X-Forwarded-Proto`. The same setting applies to the FastCGI mode.
 - **Cleanup in `finally`**: `terminate()`, `forgetScopedInstances()`, `auth->forgetGuards()`,
   session store, locale, cookie queue and the URL generator request are reset even when a
   request throws.
@@ -181,8 +184,9 @@ The worker prepares a new request and resets selected Laravel state after handli
 IP/scheme are covered by the CI isolation suite. Application-level static/global state,
 long-lived singletons or anything that assumes a fresh PHP process are **not** guaranteed: a
 warm worker reuses the booted app. Test a login-heavy app with account A → account B → guest.
-If an upstream proxy already sends `X-Forwarded-*`, configure Laravel `TrustProxies` to match;
-Rust translates those headers into the CGI server variables above.
+Rust leaves the original `X-Forwarded-*` headers on the request, so Laravel's own
+`TrustProxies` middleware still works when `TRUST_FORWARDED_HEADERS` is off. Do not enable
+it when clients reach Rust directly, or any client can choose its own IP address.
 
 `/test/*` endpoints used by the isolation test are registered only when `APP_ENV` is not
 `production`. `./smoke-test.sh` generates `.smoke.env` (`APP_ENV=local`), pins
@@ -430,8 +434,9 @@ where they must survive restarts.
 Attach a dedicated **schema** on an existing MySQL cluster and let Laravel Cloud
 provide `DATABASE_URL`. Set `DB_CONNECTION=mysql`,
 `LARAVEL_RUNTIME_EXPECTED_DATABASE` to the exact schema name, `APP_ENV=production`,
-`APP_DEBUG=false`, a unique `APP_KEY`, `LOG_CHANNEL=stderr`, `QUEUE_CONNECTION=database`
-and `CACHE_STORE=database`. The schema check runs before Laravel uses the connection.
+`APP_DEBUG=false`, a unique `APP_KEY`, `LOG_CHANNEL=stderr`, `QUEUE_CONNECTION=database`,
+`CACHE_STORE=database` and `TRUST_FORWARDED_HEADERS=true` (Cloud's edge proxy sets the
+client address). The schema check runs before Laravel uses the connection.
 Apply migrations before the first deployment, or set `RUN_MIGRATIONS=true` to
 initialize the dedicated demo schema at startup.
 Use a single app replica with Cloud-managed scheduling disabled. Rust starts Laravel's

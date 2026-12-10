@@ -32,6 +32,7 @@ pub struct Config {
     pub fastcgi_docroot: PathBuf,
     pub php_fpm_bin: PathBuf,
     pub manage_php_fpm: bool,
+    pub trust_forwarded_headers: bool,
 }
 
 fn env_or(key: &str, default: &str) -> String {
@@ -173,6 +174,7 @@ impl Config {
             fastcgi_docroot: PathBuf::from(env_or("FASTCGI_DOCROOT", "/var/www/html")),
             php_fpm_bin: PathBuf::from(env_or("PHP_FPM_BIN", "/usr/local/sbin/php-fpm")),
             manage_php_fpm: env_bool("MANAGE_PHP_FPM", true),
+            trust_forwarded_headers: env_bool("TRUST_FORWARDED_HEADERS", false),
         })
     }
 
