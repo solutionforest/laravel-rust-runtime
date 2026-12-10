@@ -124,13 +124,11 @@ async fn main() -> Result<()> {
         )
     ));
     log(format!(
-        "target: arch={} expected_php={} queue={}({}) web_workers={} queue_workers={} schedule={}",
+        "target: arch={} expected_php={} queue_connection={} web_workers={} schedule={}",
         std::env::consts::ARCH,
         cfg.expected_php,
         cfg.queue_connection,
-        cfg.queue_name,
         cfg.web_workers,
-        cfg.queue_workers,
         cfg.schedule_enabled
     ));
 
@@ -184,15 +182,22 @@ async fn main() -> Result<()> {
         ));
     }
 
-    for index in 0..cfg.queue_workers {
-        tokio::spawn(supervise::run_service(
-            format!("queue-{}", index + 1),
-            cfg.clone(),
-            release.clone(),
-            registry.clone(),
-            shutdown.clone(),
-            supervise::queue_command,
+    for (group_index, group) in cfg.queue_pools.iter().enumerate() {
+        log(format!(
+            "queue pool: {} workers={}",
+            group.name, group.workers
         ));
+        for worker_index in 0..group.workers {
+            let queues = group.name.clone();
+            tokio::spawn(supervise::run_service(
+                format!("queue-{}-{}", group_index + 1, worker_index + 1),
+                cfg.clone(),
+                release.clone(),
+                registry.clone(),
+                shutdown.clone(),
+                move |cfg, release| supervise::queue_command(cfg, release, &queues),
+            ));
+        }
     }
 
     if cfg.schedule_enabled {
@@ -211,7 +216,12 @@ async fn main() -> Result<()> {
         target_arch: std::env::consts::ARCH.to_string(),
         php: cfg.expected_php.clone(),
         queue_connection: cfg.queue_connection.clone(),
-        queue_name: cfg.queue_name.clone(),
+        queue_name: cfg
+            .queue_pools
+            .iter()
+            .map(|group| group.name.as_str())
+            .collect::<Vec<_>>()
+            .join(","),
         schedule_enabled: cfg.schedule_enabled,
     };
 

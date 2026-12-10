@@ -41,6 +41,7 @@ services:
       SCHEDULE_ENABLED: "true"
       QUEUE_CONNECTION: redis
       QUEUE_NAME: default
+      QUEUE_POOLS: "${QUEUE_POOLS:-}"
       QUEUE_TRIES: "3"
     volumes:
       - ./demo.env:/config/app.env:ro

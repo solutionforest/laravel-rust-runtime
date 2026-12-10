@@ -63,14 +63,14 @@ fn child_env(command: &mut Command, cfg: &Config) {
         .stderr(Stdio::inherit());
 }
 
-pub fn queue_command(cfg: &Config, release: &ReleaseInfo) -> Command {
+pub fn queue_command(cfg: &Config, release: &ReleaseInfo, queues: &str) -> Command {
     let mut command = Command::new(&cfg.php_bin);
     command
         .current_dir(&release.root)
         .arg(release.root.join("artisan"))
         .arg("queue:work")
         .arg(&cfg.queue_connection)
-        .arg(format!("--queue={}", cfg.queue_name))
+        .arg(format!("--queue={queues}"))
         .arg(format!("--tries={}", cfg.queue_tries))
         .arg(format!("--timeout={}", cfg.queue_timeout))
         .arg(format!("--sleep={}", cfg.queue_sleep))
@@ -108,7 +108,7 @@ pub async fn run_service(
     release: Arc<ReleaseInfo>,
     registry: Arc<Registry>,
     shutdown: Arc<AtomicBool>,
-    build: fn(&Config, &ReleaseInfo) -> Command,
+    build: impl Fn(&Config, &ReleaseInfo) -> Command,
 ) {
     let mut backoff = Duration::from_millis(500);
 

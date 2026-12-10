@@ -246,6 +246,14 @@ listen to ten named queues, set `QUEUE_NAME` to a comma-separated list and dispa
 jobs to those names. Laravel checks them in the configured priority order. The pool
 shares the list, so ten names and ten worker processes are independent settings.
 
+For dedicated workers, set `QUEUE_POOLS=image=4,default=4,high=2` in the supervisor's
+process environment. In the demo Compose stack, run
+`QUEUE_POOLS=image=4,default=4,high=2 docker compose up --build`. Each pool consumes
+its own queue on `QUEUE_CONNECTION`. Dispatch to that name, for example
+`ResizeImageJob::dispatch($id, $sample)->onQueue('image')`. A count of zero starts
+no workers for that pool. A nonempty `QUEUE_POOLS` takes precedence over
+`QUEUE_NAME` and `QUEUE_WORKERS`. Restart the supervisor after changing the allocation.
+
 ## Resize image queue demo
 
 `POST /api/jobs/resize` creates a `resize_jobs` row and dispatches `ResizeImageJob` to the
