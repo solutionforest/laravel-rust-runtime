@@ -159,6 +159,10 @@ async fn main() -> Result<()> {
         supervise::run_migrations(&cfg, &release).await?;
     }
 
+    // The PHP worker rewrites this after boot; drop a value left by a previous run
+    // so /healthz never reports a stale mode.
+    let _ = fs::remove_file(cfg.web_mode_file());
+
     let socket_path = cfg.socket_path();
     if Path::new(&socket_path).exists() {
         let _ = fs::remove_file(&socket_path);

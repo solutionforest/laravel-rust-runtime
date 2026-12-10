@@ -202,10 +202,7 @@ async fn dispatch(State(state): State<WebState>, request: Request<Body>) -> Resp
                 "web bridge error for {method} {}: {error}",
                 rpc.uri
             ));
-            text(
-                StatusCode::BAD_GATEWAY,
-                format!("web bridge error: {error}"),
-            )
+            text(StatusCode::BAD_GATEWAY, BAD_GATEWAY_BODY)
         }
     }
 }
@@ -275,14 +272,18 @@ async fn forward(state: &WebState, rpc: &RpcRequest) -> anyhow::Result<RpcRespon
     }
 }
 
+/// Body for bridge failures. Details such as PHP exception messages are logged,
+/// never sent to the client.
+const BAD_GATEWAY_BODY: &str = "Bad Gateway";
+
 fn build_response(response: RpcResponse) -> Response {
     if !response.ok {
-        return text(
-            StatusCode::BAD_GATEWAY,
-            response
-                .error
-                .unwrap_or_else(|| "php web worker returned an error".to_string()),
-        );
+        log(format!(
+            "php web worker error for request {:?}: {}",
+            response.id,
+            response.error.as_deref().unwrap_or("unknown error")
+        ));
+        return text(StatusCode::BAD_GATEWAY, BAD_GATEWAY_BODY);
     }
 
     let status = response
@@ -426,6 +427,23 @@ mod tests {
                 }
             }
         });
+    }
+
+    #[tokio::test]
+    async fn worker_errors_are_logged_but_not_sent_to_the_client() {
+        let response = build_response(RpcResponse {
+            id: Some(1),
+            ok: false,
+            status: None,
+            headers: BTreeMap::new(),
+            body: None,
+            error: Some("PDOException: SQLSTATE[HY000] secret-host".to_string()),
+            retiring: false,
+        });
+
+        assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
+        let body = axum::body::to_bytes(response.into_body(), 1024).await.unwrap();
+        assert_eq!(&body[..], BAD_GATEWAY_BODY.as_bytes());
     }
 
     #[tokio::test]
