@@ -1,0 +1,91 @@
+# Stack B: the existing Rust supervisor + warm static PHP CLI web workers.
+# The native queue:work processes run as separate containers here (queue-b) so
+# the per-tier CPU limits match stack A (web tier vs queue tier) for a fair A/B.
+# Isolated project: own MySQL, Redis, network and volumes.
+name: bench-b
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: demo-root
+      MYSQL_DATABASE: demo
+      MYSQL_USER: demo
+      MYSQL_PASSWORD: demo
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pdemo-root"]
+      interval: 3s
+      timeout: 4s
+      retries: 40
+    volumes:
+      - mysql-b:/var/lib/mysql
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    image: laravel-rust-bench-b:latest
+    build:
+      context: ../..
+      dockerfile: packaging/Dockerfile
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT_B:-18082}:8080"
+    environment:
+      APP_ENV_FILE: /config/app.env
+      HTTP_LISTEN: 0.0.0.0:8080
+      RUN_MIGRATIONS: "true"
+      SCHEDULE_ENABLED: "false"
+      QUEUE_CONNECTION: redis
+      QUEUE_NAME: default
+      QUEUE_TRIES: "3"
+      QUEUE_TIMEOUT: "120"
+      # Web-only supervisor; native queue workers run in the queue-b service.
+      QUEUE_WORKERS: "0"
+      WEB_WORKERS: "8"
+    volumes:
+      - ../../demo.env:/config/app.env:ro
+      - app-data-b:/data
+    cpus: 2.5
+    mem_limit: 1280m
+
+  queue-b:
+    image: laravel-rust-bench-b:latest
+    build:
+      context: ../..
+      dockerfile: packaging/Dockerfile
+    depends_on:
+      app:
+        condition: service_started
+    volumes:
+      - ../../demo.env:/config/app.env:ro
+      - app-data-b:/data
+    environment:
+      APP_ENV_FILE: /config/app.env
+      APP_STORAGE_PATH: /data/storage
+      QUEUE_SLEEP: "0"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        until [ -f /data/.migrated ]; do sleep 0.5; done
+        RELEASE="$$(ls -d /data/releases/*/ | head -n1)"
+        cd "$$RELEASE"
+        exec /opt/php/bin/php artisan queue:work redis \
+          --queue=default --tries=3 --timeout=120 --sleep=0 --no-interaction
+    cpus: 1.0
+    mem_limit: 512m
+
+volumes:
+  mysql-b:
+  app-data-b:

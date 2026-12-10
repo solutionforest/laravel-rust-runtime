@@ -1,0 +1,30 @@
+{
+  "kind": "control",
+  "rate": 100.0,
+  "duration": "15s",
+  "k6": {
+    "http_req_duration": {
+      "p50": 4812.668,
+      "p95": 5889.9744,
+      "p99": 5994.70844,
+      "avg": 3999.9364912751657,
+      "count": null
+    },
+    "http_reqs": {
+      "count": 745,
+      "rate": 35.671397954903696
+    },
+    "http_req_failed_rate": 0,
+    "dropped_iterations": 755,
+    "iterations": 745,
+    "resize_accepted": null,
+    "resize_rejected": null,
+    "resize_dispatch_ms": {
+      "p50": null,
+      "p95": null,
+      "p99": null,
+      "avg": null,
+      "count": null
+    }
+  }
+}

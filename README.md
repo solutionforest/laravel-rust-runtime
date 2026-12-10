@@ -72,6 +72,11 @@ The dashboard has buttons for each path; the same behaviour is available over HT
 | `POST /api/jobs/retry` | Dispatches `FlakyJob`; fails twice then succeeds on attempt 3 |
 | `POST /api/jobs/fail` | Dispatches `FailingJob`; lands in `failed_jobs` |
 | `POST /api/jobs/long` | Dispatches an 8s `LongJob`; web stays responsive meanwhile |
+| `POST /api/jobs/resize` | Creates a `resize_jobs` row and dispatches `ResizeImageJob`; returns **202 + job id** |
+| `GET /api/jobs/{id}` | Resize job status/progress/result (queue wait, resize ms, dimensions, thumbnail) |
+| `GET /api/jobs/{id}/thumbnail` | The generated JPEG thumbnail |
+| `GET /api/resize/samples` | Fixed sample JPEG list |
+| `GET /api/resize/export?since=...` | All resize rows with server timestamps (used by the benchmark) |
 
 The scheduled task (`demo:heartbeat`, `->everyMinute()->withoutOverlapping()`) updates the
 `heartbeats` table. Rust fires a native `schedule:run` at boot and every wall-clock minute.
@@ -93,12 +98,13 @@ curl -s -X POST localhost:8080/api/jobs/long  -H 'content-type: application/json
 ./smoke-test.sh --down   # same, then tears the stack down
 ```
 
-`smoke_test.py` covers 28 assertions: HTML/asset/JSON echo through the Rust→PHP bridge,
-basic job, retry-then-succeed, `failed_jobs`, long-job non-blocking web, scheduled
-heartbeat increments, queue-worker respawn after `SIGKILL`, and bundle reuse after an
-app restart.
+`smoke_test.py` covers 58 assertions: HTML/asset/JSON echo through the Rust→PHP bridge,
+basic job, retry-then-succeed, `failed_jobs`, long-job non-blocking web, image resize
+(202 + job id, terminal status for every accepted job, download + real JPEG format +
+dimensions + aspect ratio), scheduled heartbeat increments, queue-worker respawn after
+`SIGKILL`, and bundle reuse after an app restart.
 
-Result from this workspace (final image): **28/28 checks passed**.
+Result from this workspace (final image): **58/58 checks passed**.
 
 ```
 PASS  web: dashboard HTML body through PHP
@@ -110,7 +116,7 @@ PASS  concurrency: web served during long job  [0.005s]
 PASS  schedule: minute ticker increments heartbeat  [2 -> 3]
 PASS  resilience: queue worker respawned after SIGKILL  [24 -> [150]]
 PASS  restart: cached bundle reused (no re-extraction)  [True]
-==== 28/28 checks passed ====
+==== 58/58 checks passed ====
 ```
 
 Representative supervisor log:
@@ -194,11 +200,77 @@ APP_ENV_FILE=../demo.env HTTP_LISTEN=0.0.0.0:8080 \
 ./target/release/laravel-runtime-supervisor
 ```
 
+## Resize image queue demo
+
+`POST /api/jobs/resize` creates a `resize_jobs` row and dispatches `ResizeImageJob` to the
+Redis queue, returning **202** with the job id. The worker decodes one of the fixed JPEGs in
+`resources/samples`, scales the longest edge to 320 px preserving aspect ratio, writes
+`storage/app/thumbnails/<id>.jpg`, and records server timestamps (`received_ms`,
+`started_ms`, `finished_ms`), `resize_ms`, dimensions and status. `GET /api/jobs/{id}`
+reports progress/result and `GET /api/jobs/{id}/thumbnail` downloads the JPEG.
+
+```bash
+curl -s -X POST localhost:8080/api/jobs/resize -H 'content-type: application/json' -d '{"sample":"landscape-1600x1200.jpg"}'
+# -> 202 {"job_id":"...","status":"queued",...}
+curl -s localhost:8080/api/jobs/<job_id>
+curl -s -o thumb.jpg localhost:8080/api/jobs/<job_id>/thumbnail && file thumb.jpg
+```
+
+## A/B benchmark: Nginx + PHP-FPM vs Rust bridge + warm PHP
+
+Two isolated Compose stacks run **one at a time** on the same host, each with its own MySQL,
+Redis, network and volumes:
+
+- **Stack A** (`deploy/bench/compose.a.yml`): Nginx + PHP-FPM (8 children) + 2 native
+  `queue:work` containers.
+- **Stack B** (`deploy/bench/compose.b.yml`): the Rust supervisor with **8 warm PHP CLI web
+  workers** + 2 native `queue:work` containers (separate, so per-tier limits match A).
+
+Fairness controls: same Laravel source, `ResizeImageJob`, fixed samples, GD settings,
+Redis/MySQL, 2 queue workers, and the **same static-php-cli 8.3.32 “common” build** (GD 2.1.0,
+libjpeg 6b) — A serves it through FPM, B through the warm CLI bridge. Per-stack caps: web tier
+2.5 CPU, queue tier 2×1 CPU, ~2.25 GiB total. Laravel Redis blocking pop
+(`REDIS_QUEUE_BLOCK_FOR=1`) plus `--sleep=0` removes the 1 s poll floor so web-runtime
+differences actually show up in completion time. k6 uses fixed-arrival-rate executors; the
+server-side `resize_jobs` timestamps produce queue-wait, resize and end-to-end percentiles.
+
+```bash
+./bench/run-bench.sh both      # build + measure A then B, write bench/results/summary.md
+KEEP=1 ./bench/run-bench.sh a  # keep stack A running afterwards
+```
+
+Requires `k6` on the load-generator host (defaults hit the published ports `18081`/`18082`).
+Measured environment: Apple Silicon (Darwin arm64), Docker 29.8.2, Docker VM 14 CPUs / 16 GiB,
+linux/arm64 containers. Raw k6 + server output lives in `bench/results/`; the full generated
+table is [`bench/results/summary.md`](bench/results/summary.md).
+
+Headline (p50/p95/p99):
+
+- **HTTP control `/api/echo`** — A: 42/51/59 ms at 25/s, then saturates at 100/s (4.8 s p50,
+  755 dropped) and 300/s (12.7 s p50, 3357 dropped). B: 3.1/4.6/7.4 ms at 25/s and still
+  1.2/4.0/21 ms at 300/s, zero dropped.
+- **Resize dispatch** — A: 63 ms at 4/s, saturates at 60–120/s (3.9–9.7 s p50, hundreds
+  dropped). B: 16 ms at 4/s, 5.8 ms p50 / 37 ms p95 at 120/s, zero dropped.
+- **Completion throughput** — at 60/s offered: A 34.8 done/s (269 dropped) vs B 58.7 done/s
+  (0 dropped). At 120/s: A 34.2/s (1227 dropped) vs B 73.1/s (0 dropped, 989 backlog drained
+  in 12.3 s).
+- **Low load (4–20/s)** both keep up and end-to-end is similar (~35–70 ms), dominated by GD +
+  queue: the web speedup is real but small compared with resize work.
+- **Measured at 120/s resize** — A php-fpm ≤226% CPU / 213 MiB (saturated at its 2.0 CPU cap);
+  B web app 28% / 502 MiB, each queue worker ~77–80% / ~78 MiB.
+
+Interpretation: the warm-worker bridge removes per-request Laravel bootstrap, cutting web
+latency ~10–17× and web CPU dramatically. At low load that gain is masked by queue + GD time;
+as offered load rises, stack A's web tier saturates and rejects work while stack B keeps
+accepting, which is where the web runtime difference becomes visible in completed jobs/s.
+Stack A's end-to-end p95 at 120/s looks low only because it dropped ~51% of the offered jobs;
+the backlog/dropped columns show the full picture.
+
 ## Scope and next steps
 
-- Web requests are serialized through one warm PHP worker in this PoC (queue is a separate
-  process, so long jobs never block web). The pool design is a fixed warm floor per role and
-  would be extended to multiple web workers for throughput.
+- Web requests are served by a pool of `WEB_WORKERS` warm PHP workers (default 1; the A/B
+  benchmark uses 8). Queue workers are separate processes (`QUEUE_WORKERS`), so long jobs
+  never block web.
 - Queue consumption uses native `queue:work`; the requirement’s “Rust reserves Redis jobs
   directly” is intentionally left as the next step. The IPC/worker-adapter seam and the
   native control path are in place to compare against.

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -14,7 +14,7 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 use serde::Serialize;
 use tokio::net::UnixStream;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, Notify};
 use tokio::time::timeout;
 
 use crate::ipc::{read_frame, write_frame, RpcRequest, RpcResponse};
@@ -22,6 +22,7 @@ use crate::supervise::log;
 
 const MAX_BODY_BYTES: usize = 16 * 1024 * 1024;
 const WEB_WORKER_TIMEOUT: Duration = Duration::from_secs(60);
+/// How long a request waits for an idle warm PHP worker.
 const CONNECT_WAIT: Duration = Duration::from_secs(10);
 
 #[derive(Clone, Serialize)]
@@ -36,9 +37,81 @@ pub struct Health {
     pub schedule_enabled: bool,
 }
 
+/// Warm PHP web worker connections.
+///
+/// Each connection serves one request at a time. A request checks out an idle
+/// connection and returns it only after a complete response frame, so a
+/// broken or abandoned connection is dropped and its worker reconnects.
+#[derive(Default)]
+pub struct WorkerPool {
+    idle: Mutex<Vec<UnixStream>>,
+    available: Notify,
+    connected: Arc<AtomicUsize>,
+}
+
+/// A checked-out connection. Dropping it closes the socket and updates the
+/// connected count, including when the HTTP handler future is cancelled.
+pub struct WorkerConn {
+    stream: Option<UnixStream>,
+    connected: Arc<AtomicUsize>,
+}
+
+impl Drop for WorkerConn {
+    fn drop(&mut self) {
+        if self.stream.is_some() {
+            self.connected.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+}
+
+impl WorkerPool {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Register a newly connected worker and return the connected count.
+    pub async fn add(&self, stream: UnixStream) -> usize {
+        let connected = self.connected.fetch_add(1, Ordering::SeqCst) + 1;
+        self.idle.lock().await.push(stream);
+        self.available.notify_one();
+        connected
+    }
+
+    pub fn connected(&self) -> usize {
+        self.connected.load(Ordering::SeqCst)
+    }
+
+    async fn checkout(&self, deadline: tokio::time::Instant) -> Option<WorkerConn> {
+        loop {
+            if let Some(stream) = self.idle.lock().await.pop() {
+                return Some(WorkerConn {
+                    stream: Some(stream),
+                    connected: self.connected.clone(),
+                });
+            }
+
+            // `notify_one` stores a permit when nobody waits, so a connection
+            // returned between the pop above and this wait is not missed.
+            if tokio::time::timeout_at(deadline, self.available.notified())
+                .await
+                .is_err()
+            {
+                return None;
+            }
+        }
+    }
+
+    async fn checkin(&self, mut conn: WorkerConn) {
+        if let Some(stream) = conn.stream.take() {
+            self.idle.lock().await.push(stream);
+            self.available.notify_one();
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct WebState {
-    pub conn: Arc<Mutex<Option<UnixStream>>>,
+    pub pool: Arc<WorkerPool>,
     pub public_dir: PathBuf,
     pub next_id: Arc<AtomicU64>,
     pub health: Health,
@@ -52,11 +125,8 @@ pub fn router(state: WebState) -> Router {
 }
 
 async fn health(State(state): State<WebState>) -> Json<serde_json::Value> {
-    let connected = match state.conn.try_lock() {
-        Ok(guard) => guard.is_some(),
-        // A request is in flight; the worker is therefore connected.
-        Err(_) => true,
-    };
+    // Busy workers are checked out of the idle list but still connected.
+    let connected = state.pool.connected() > 0;
 
     let mut value = serde_json::to_value(&state.health).unwrap_or_default();
     value["web_worker_connected"] = serde_json::json!(connected);
@@ -98,7 +168,10 @@ async fn dispatch(State(state): State<WebState>, request: Request<Body>) -> Resp
     match forward(&state, &rpc).await {
         Ok(response) => build_response(response),
         Err(error) => {
-            log(format!("web bridge error for {method} {}: {error}", rpc.uri));
+            log(format!(
+                "web bridge error for {method} {}: {error}",
+                rpc.uri
+            ));
             text(
                 StatusCode::BAD_GATEWAY,
                 format!("web bridge error: {error}"),
@@ -127,36 +200,38 @@ async fn forward(state: &WebState, rpc: &RpcRequest) -> anyhow::Result<RpcRespon
     let deadline = tokio::time::Instant::now() + CONNECT_WAIT;
 
     loop {
-        let mut guard = state.conn.lock().await;
+        let Some(mut conn) = state.pool.checkout(deadline).await else {
+            anyhow::bail!("no warm PHP web worker became available");
+        };
+        let stream = conn
+            .stream
+            .as_mut()
+            .expect("checked-out connection has a stream");
 
-        if let Some(stream) = guard.as_mut() {
-            let result = async {
-                write_frame(stream, &payload).await?;
-                let frame = timeout(WEB_WORKER_TIMEOUT, read_frame(stream))
-                    .await
-                    .map_err(|_| anyhow::anyhow!("web worker response timed out"))??;
-                let response: RpcResponse = serde_json::from_slice(&frame)?;
-                Ok::<RpcResponse, anyhow::Error>(response)
-            }
-            .await;
-
-            return match result {
-                Ok(response) => Ok(response),
-                Err(error) => {
-                    // Drop the broken connection; the PHP worker reconnects.
-                    *guard = None;
-                    Err(error)
-                }
-            };
+        // A failed write means PHP never received a complete frame (for example
+        // the worker was recycled while idle), so another worker can take it.
+        if let Err(error) = write_frame(stream, &payload).await {
+            log(format!(
+                "web: dropping stale PHP worker connection: {error}"
+            ));
+            continue;
         }
 
-        drop(guard);
+        let frame = timeout(WEB_WORKER_TIMEOUT, read_frame(stream))
+            .await
+            .map_err(|_| anyhow::anyhow!("web worker response timed out"))??;
+        let response: RpcResponse = serde_json::from_slice(&frame)?;
 
-        if tokio::time::Instant::now() >= deadline {
-            anyhow::bail!("no warm PHP web worker is connected");
+        if response.id.is_some_and(|id| id != rpc.id) {
+            anyhow::bail!(
+                "web worker answered request {:?} instead of {}",
+                response.id,
+                rpc.id
+            );
         }
 
-        tokio::time::sleep(Duration::from_millis(50)).await;
+        state.pool.checkin(conn).await;
+        return Ok(response);
     }
 }
 
@@ -256,4 +331,109 @@ fn content_type_for(path: &Path) -> &'static str {
 
 fn text(status: StatusCode, message: impl Into<String>) -> Response {
     (status, message.into()).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn state(pool: Arc<WorkerPool>) -> WebState {
+        WebState {
+            pool,
+            public_dir: PathBuf::from("/nonexistent"),
+            next_id: Arc::new(AtomicU64::new(1)),
+            health: Health {
+                status: "ok",
+                release: String::new(),
+                release_reused: false,
+                target_arch: String::new(),
+                php: String::new(),
+                queue_connection: String::new(),
+                queue_name: String::new(),
+                schedule_enabled: false,
+            },
+        }
+    }
+
+    fn request(id: u64) -> RpcRequest {
+        RpcRequest {
+            id,
+            op: "http".to_string(),
+            method: "GET".to_string(),
+            uri: "/".to_string(),
+            headers: BTreeMap::new(),
+            body: String::new(),
+        }
+    }
+
+    /// Answer one request per frame, echoing its id, after an optional delay.
+    fn fake_worker(mut stream: UnixStream, delay: Duration) {
+        tokio::spawn(async move {
+            while let Ok(frame) = read_frame(&mut stream).await {
+                let request: RpcRequest = serde_json::from_slice(&frame).unwrap();
+                tokio::time::sleep(delay).await;
+                let response = serde_json::json!({"id": request.id, "ok": true, "status": 200});
+                if write_frame(&mut stream, &serde_json::to_vec(&response).unwrap())
+                    .await
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
+    }
+
+    #[tokio::test]
+    async fn skips_a_connection_whose_worker_has_exited() {
+        let pool = Arc::new(WorkerPool::new());
+        let (live, live_peer) = UnixStream::pair().unwrap();
+        fake_worker(live_peer, Duration::ZERO);
+        pool.add(live).await;
+        let (stale, stale_peer) = UnixStream::pair().unwrap();
+        drop(stale_peer);
+        pool.add(stale).await;
+
+        let response = forward(&state(pool.clone()), &request(7)).await.unwrap();
+
+        assert_eq!(response.id, Some(7));
+        assert_eq!(pool.connected(), 1);
+    }
+
+    #[tokio::test]
+    async fn busy_workers_count_as_connected_and_queue_requests() {
+        let pool = Arc::new(WorkerPool::new());
+        let (stream, peer) = UnixStream::pair().unwrap();
+        fake_worker(peer, Duration::from_millis(200));
+        pool.add(stream).await;
+        let web = state(pool.clone());
+
+        let first = tokio::spawn({
+            let web = web.clone();
+            async move { forward(&web, &request(1)).await }
+        });
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(pool.connected(), 1, "a busy worker is still connected");
+
+        let second = forward(&web, &request(2)).await.unwrap();
+
+        assert_eq!(first.await.unwrap().unwrap().id, Some(1));
+        assert_eq!(second.id, Some(2));
+    }
+
+    #[tokio::test]
+    async fn cancelled_requests_drop_their_connection() {
+        let pool = Arc::new(WorkerPool::new());
+        let (stream, peer) = UnixStream::pair().unwrap();
+        fake_worker(peer, Duration::from_secs(5));
+        pool.add(stream).await;
+
+        let result = timeout(
+            Duration::from_millis(50),
+            forward(&state(pool.clone()), &request(1)),
+        )
+        .await;
+
+        assert!(result.is_err());
+        assert_eq!(pool.connected(), 0);
+    }
 }
