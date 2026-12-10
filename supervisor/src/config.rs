@@ -22,12 +22,15 @@ pub struct Config {
     pub queue_tries: u32,
     pub queue_timeout: u32,
     pub queue_sleep: u32,
+    pub web_kind: String,
     pub web_mode: String,
     pub web_workers: usize,
     pub web_max_requests: usize,
     pub schedule_enabled: bool,
     pub run_migrations: bool,
     pub expected_php: String,
+    pub fastcgi_docroot: PathBuf,
+    pub php_fpm_bin: PathBuf,
 }
 
 fn env_or(key: &str, default: &str) -> String {
@@ -96,6 +99,10 @@ impl Config {
             env_or("QUEUE_NAME", "default"),
             &env_or("QUEUE_WORKERS", "1"),
         )?;
+        let web_kind = match env_or("WEB_KIND", "laravel").to_ascii_lowercase().as_str() {
+            "fastcgi" => "fastcgi".to_string(),
+            _ => "laravel".to_string(),
+        };
         let web_mode = match env_or("WEB_MODE", "auto").to_ascii_lowercase().as_str() {
             "basic" => "basic".to_string(),
             "octane" => "octane".to_string(),
@@ -156,12 +163,15 @@ impl Config {
             queue_tries,
             queue_timeout,
             queue_sleep,
+            web_kind,
             web_mode,
             web_workers,
             web_max_requests,
             schedule_enabled: env_bool("SCHEDULE_ENABLED", true),
             run_migrations: env_bool("RUN_MIGRATIONS", true),
             expected_php: env_or("EXPECTED_PHP_VERSION", "8.3.32"),
+            fastcgi_docroot: PathBuf::from(env_or("FASTCGI_DOCROOT", "/var/www/html")),
+            php_fpm_bin: PathBuf::from(env_or("PHP_FPM_BIN", "/usr/local/sbin/php-fpm")),
         })
     }
 
@@ -183,6 +193,10 @@ impl Config {
 
     pub fn web_mode_file(&self) -> PathBuf {
         self.runtime_dir().join("web-mode")
+    }
+
+    pub fn fastcgi_socket(&self) -> PathBuf {
+        self.runtime_dir().join("php-fpm.sock")
     }
 }
 

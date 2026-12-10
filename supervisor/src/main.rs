@@ -1,4 +1,5 @@
 mod config;
+mod fastcgi;
 mod ipc;
 mod release;
 mod scheduler;
@@ -80,6 +81,89 @@ async fn wait_for_signal() {
     }
 }
 
+async fn run_fastcgi(cfg: Arc<Config>) -> Result<()> {
+    log(format!(
+        "fastcgi mode: docroot={} php-fpm={} socket={}",
+        cfg.fastcgi_docroot.display(),
+        cfg.php_fpm_bin.display(),
+        cfg.fastcgi_socket().display()
+    ));
+
+    if !cfg.fastcgi_docroot.is_dir() {
+        bail!("FASTCGI_DOCROOT is not a directory: {}", cfg.fastcgi_docroot.display());
+    }
+    if cfg.php_fpm_bin.is_absolute() && !cfg.php_fpm_bin.is_file() {
+        bail!("PHP-FPM binary not found at {}", cfg.php_fpm_bin.display());
+    }
+
+    prepare_dirs(&cfg)?;
+
+    let socket = cfg.fastcgi_socket();
+    let _ = fs::remove_file(&socket);
+
+    let shutdown = Arc::new(AtomicBool::new(false));
+    let registry = Arc::new(Registry::new());
+
+    tokio::spawn(supervise::run_php_fpm(
+        cfg.clone(),
+        registry.clone(),
+        shutdown.clone(),
+    ));
+
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
+    loop {
+        if tokio::net::UnixStream::connect(&socket).await.is_ok() {
+            log("php-fpm: unix socket is ready");
+            break;
+        }
+        if tokio::time::Instant::now() >= deadline {
+            log("php-fpm: socket not ready after 60s; serving 502 until it appears");
+            break;
+        }
+        sleep(Duration::from_millis(200)).await;
+    }
+
+    let health = fastcgi::Health {
+        status: "ok",
+        web_kind: "fastcgi",
+        fpm_socket: socket.display().to_string(),
+        docroot: cfg.fastcgi_docroot.display().to_string(),
+    };
+    let state = fastcgi::FastCgiState {
+        socket: socket.clone(),
+        docroot: cfg.fastcgi_docroot.clone(),
+        next_id: Arc::new(AtomicU64::new(1)),
+        health,
+    };
+
+    let addr: SocketAddr = cfg
+        .http_listen
+        .parse()
+        .with_context(|| format!("invalid HTTP_LISTEN {}", cfg.http_listen))?;
+    let tcp_listener = tokio::net::TcpListener::bind(addr).await?;
+    log(format!(
+        "http: listening on http://{addr} (fastcgi -> {})",
+        socket.display()
+    ));
+
+    let app = fastcgi::router(state);
+    let server = tokio::spawn(async move { axum::serve(tcp_listener, app).await });
+
+    wait_for_signal().await;
+    log("received shutdown signal, draining children");
+
+    shutdown.store(true, Ordering::SeqCst);
+    registry.signal_all(libc::SIGTERM);
+    sleep(Duration::from_secs(3)).await;
+    registry.signal_all(libc::SIGKILL);
+
+    server.abort();
+    let _ = fs::remove_file(&socket);
+    log("supervisor stopped");
+
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     #[cfg(feature = "embedded")]
@@ -123,6 +207,10 @@ async fn main() -> Result<()> {
             |path| path.display().to_string(),
         )
     ));
+
+    if cfg.web_kind == "fastcgi" {
+        return run_fastcgi(cfg).await;
+    }
     log(format!(
         "target: arch={} expected_php={} queue_connection={} web_mode={} web_workers={} web_max_requests={} schedule={}",
         std::env::consts::ARCH,

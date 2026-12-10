@@ -213,3 +213,51 @@ pub async fn run_schedule_tick(cfg: &Config, release: &ReleaseInfo, registry: Ar
         Err(error) => log(format!("schedule: failed to spawn tick: {error}")),
     }
 }
+
+/// Supervise a foreground PHP-FPM master. The Unix socket is removed before
+/// every spawn so a restarted master can bind it again.
+pub async fn run_php_fpm(cfg: Arc<Config>, registry: Arc<Registry>, shutdown: Arc<AtomicBool>) {
+    let socket = cfg.fastcgi_socket();
+    let mut backoff = Duration::from_millis(500);
+
+    while !shutdown.load(Ordering::SeqCst) {
+        let _ = std::fs::remove_file(&socket);
+
+        let mut command = Command::new(&cfg.php_fpm_bin);
+        command
+            .arg("-F")
+            .current_dir(&cfg.fastcgi_docroot)
+            .stdin(Stdio::null())
+            .stdout(Stdio::inherit())
+            .stderr(Stdio::inherit());
+
+        match command.spawn() {
+            Ok(mut child) => {
+                let pid = child.id().unwrap_or(0) as i32;
+                registry.set("php-fpm", pid);
+                log(format!("php-fpm: started pid {pid} (socket {})", socket.display()));
+                backoff = Duration::from_millis(500);
+
+                let status = child.wait().await;
+                registry.remove("php-fpm");
+
+                if shutdown.load(Ordering::SeqCst) {
+                    log("php-fpm: stopped during shutdown");
+                    break;
+                }
+
+                match status {
+                    Ok(status) => log(format!("php-fpm: exited with {status}, restarting")),
+                    Err(error) => log(format!("php-fpm: wait error {error}, restarting")),
+                }
+            }
+            Err(error) => log(format!("php-fpm: failed to spawn: {error}")),
+        }
+
+        if shutdown.load(Ordering::SeqCst) {
+            break;
+        }
+        sleep(backoff).await;
+        backoff = std::cmp::min(backoff * 2, Duration::from_secs(5));
+    }
+}
