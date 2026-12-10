@@ -20,32 +20,32 @@ control   [   7% ] 01/10 VUs  01.0s/15s  25.00 iters/s
 running (02.0s), 01/10 VUs, 50 complete and 0 interrupted iterations
 control   [  13% ] 01/10 VUs  02.0s/15s  25.00 iters/s
 
-running (03.0s), 01/10 VUs, 75 complete and 0 interrupted iterations
+running (03.0s), 00/10 VUs, 75 complete and 0 interrupted iterations
 control   [  20% ] 01/10 VUs  03.0s/15s  25.00 iters/s
 
 running (04.0s), 01/10 VUs, 100 complete and 0 interrupted iterations
 control   [  27% ] 01/10 VUs  04.0s/15s  25.00 iters/s
 
-running (05.0s), 00/10 VUs, 125 complete and 0 interrupted iterations
-control   [  33% ] 00/10 VUs  05.0s/15s  25.00 iters/s
+running (05.0s), 01/10 VUs, 125 complete and 0 interrupted iterations
+control   [  33% ] 01/10 VUs  05.0s/15s  25.00 iters/s
 
-running (06.0s), 00/10 VUs, 150 complete and 0 interrupted iterations
-control   [  40% ] 00/10 VUs  06.0s/15s  25.00 iters/s
+running (06.0s), 01/10 VUs, 150 complete and 0 interrupted iterations
+control   [  40% ] 01/10 VUs  06.0s/15s  25.00 iters/s
 
 running (07.0s), 01/10 VUs, 175 complete and 0 interrupted iterations
 control   [  47% ] 01/10 VUs  07.0s/15s  25.00 iters/s
 
-running (08.0s), 00/10 VUs, 200 complete and 0 interrupted iterations
-control   [  53% ] 00/10 VUs  08.0s/15s  25.00 iters/s
+running (08.0s), 01/10 VUs, 200 complete and 0 interrupted iterations
+control   [  53% ] 01/10 VUs  08.0s/15s  25.00 iters/s
 
 running (09.0s), 01/10 VUs, 225 complete and 0 interrupted iterations
 control   [  60% ] 01/10 VUs  09.0s/15s  25.00 iters/s
 
-running (10.0s), 01/10 VUs, 250 complete and 0 interrupted iterations
-control   [  67% ] 01/10 VUs  10.0s/15s  25.00 iters/s
+running (10.0s), 00/10 VUs, 250 complete and 0 interrupted iterations
+control   [  67% ] 00/10 VUs  10.0s/15s  25.00 iters/s
 
-running (11.0s), 01/10 VUs, 275 complete and 0 interrupted iterations
-control   [  73% ] 01/10 VUs  11.0s/15s  25.00 iters/s
+running (11.0s), 00/10 VUs, 275 complete and 0 interrupted iterations
+control   [  73% ] 00/10 VUs  11.0s/15s  25.00 iters/s
 
 running (12.0s), 01/10 VUs, 300 complete and 0 interrupted iterations
 control   [  80% ] 01/10 VUs  12.0s/15s  25.00 iters/s
@@ -56,8 +56,8 @@ control   [  87% ] 00/10 VUs  13.0s/15s  25.00 iters/s
 running (14.0s), 00/10 VUs, 350 complete and 0 interrupted iterations
 control   [  93% ] 00/10 VUs  14.0s/15s  25.00 iters/s
 
-running (15.0s), 01/10 VUs, 375 complete and 0 interrupted iterations
-control   [ 100% ] 01/10 VUs  15s  25.00 iters/s
+running (15.0s), 00/10 VUs, 375 complete and 0 interrupted iterations
+control   [ 100% ] 00/10 VUs  15.0s/15s  25.00 iters/s
 
 running (15.0s), 00/10 VUs, 376 complete and 0 interrupted iterations
 control ✓ [ 100% ] 00/10 VUs  15s  25.00 iters/s

@@ -1,9 +1,10 @@
 # A/B benchmark harness
 
-Compares the two web runtimes **with the same Laravel application and native queue workers**:
+Compares the web runtimes **with the same Laravel application and native queue workers**:
 
 - **A** — Nginx + PHP-FPM (static 8.3.32) + 2 native `queue:work`.
 - **B** — Rust supervisor + 8 warm static PHP CLI web workers + 2 native `queue:work`.
+- **C** — FrankenPHP (PHP 8.3.37 ZTS) + Laravel Octane (8 workers) + 2 native `queue:work`.
 
 Each stack has its own MySQL, Redis, network and volumes and runs one at a time.
 
@@ -13,8 +14,9 @@ Each stack has its own MySQL, Redis, network and volumes and runs one at a time.
 # from the repo root; needs Docker Compose v2 + k6 on this host
 ./bench/run-bench.sh both
 
-# one stack only / keep it running for inspection
-./bench/run-bench.sh a
+# all three stacks, or one stack only (keep it for inspection)
+./bench/run-bench.sh all
+./bench/run-bench.sh c
 KEEP=1 ./bench/run-bench.sh b
 
 # custom arrival rates / ports
@@ -43,10 +45,11 @@ server timestamps, not from k6 request duration.
 
 ## Fairness notes
 
-- Both stacks use the **same static-php-cli 8.3.32 common build** (GD 2.1.0, libjpeg 6b);
-  A runs the FPM SAPI, B the CLI SAPI.
+- A/B use the **same static-php-cli 8.3.32 common build** (GD 2.1.0, no OPcache); A runs the
+  FPM SAPI, B the CLI SAPI. C uses FrankenPHP's own **PHP 8.3.37 ZTS** with OPcache and its
+  system-built GD 2.1.0, so its PHP/GD build differs from A/B.
 - Web tier: 8 PHP workers each. Queue tier: 2 native `queue:work` each.
-- Per-stack caps: web 2.5 CPU, each queue worker 1 CPU / 512 MiB, ~2.25 GiB total.
+- Per-stack caps: web 2.5 CPU / 1.28 GiB, each queue worker 1 CPU / 512 MiB.
 - `REDIS_QUEUE_BLOCK_FOR=1` + `--sleep=0` removes the native 1 s poll floor so the web
   runtime's effect on completion time is visible; without it, queue-wait dominates.
 - k6 runs on the same host, so the load generator shares the machine with the stacks — a

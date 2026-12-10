@@ -38,8 +38,8 @@ resize   [  35% ] 00/20 VUs  07.0s/20s  20.00 iters/s
 running (08.0s), 00/20 VUs, 160 complete and 0 interrupted iterations
 resize   [  40% ] 00/20 VUs  08.0s/20s  20.00 iters/s
 
-running (09.0s), 01/20 VUs, 179 complete and 0 interrupted iterations
-resize   [  45% ] 01/20 VUs  09.0s/20s  20.00 iters/s
+running (09.0s), 00/20 VUs, 180 complete and 0 interrupted iterations
+resize   [  45% ] 00/20 VUs  09.0s/20s  20.00 iters/s
 
 running (10.0s), 00/20 VUs, 200 complete and 0 interrupted iterations
 resize   [  50% ] 00/20 VUs  10.0s/20s  20.00 iters/s
@@ -74,5 +74,5 @@ resize   [  95% ] 00/20 VUs  19.0s/20s  20.00 iters/s
 running (20.0s), 00/20 VUs, 400 complete and 0 interrupted iterations
 resize   [ 100% ] 00/20 VUs  20.0s/20s  20.00 iters/s
 
-running (20.0s), 00/20 VUs, 401 complete and 0 interrupted iterations
+running (20.0s), 00/20 VUs, 400 complete and 0 interrupted iterations
 resize ✓ [ 100% ] 00/20 VUs  20s  20.00 iters/s

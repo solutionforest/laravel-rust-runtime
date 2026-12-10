@@ -262,55 +262,78 @@ curl -s localhost:8080/api/jobs/<job_id>
 curl -s -o thumb.jpg localhost:8080/api/jobs/<job_id>/thumbnail && file thumb.jpg
 ```
 
-## A/B benchmark: Nginx + PHP-FPM vs Rust bridge + warm PHP
+## A/B/C benchmark: Nginx+PHP-FPM vs Rust+warm PHP vs FrankenPHP+Octane
 
-Two isolated Compose stacks run **one at a time** on the same host, each with its own MySQL,
+Three isolated Compose stacks run **one at a time** on the same host, each with its own MySQL,
 Redis, network and volumes:
 
 - **Stack A** (`deploy/bench/compose.a.yml`): Nginx + PHP-FPM (8 children) + 2 native
   `queue:work` containers.
 - **Stack B** (`deploy/bench/compose.b.yml`): the Rust supervisor with **8 warm PHP CLI web
-  workers** + 2 native `queue:work` containers (separate, so per-tier limits match A).
+  workers** + 2 native `queue:work` containers.
+- **Stack C** (`deploy/bench/compose.c.yml`): **FrankenPHP v1.14.1 + Laravel Octane** with 8
+  long-lived workers + 2 native `queue:work` containers.
 
-Fairness controls: same Laravel source, `ResizeImageJob`, fixed samples, GD settings,
-Redis/MySQL, 2 queue workers, and the **same static-php-cli 8.3.32 “common” build** (GD 2.1.0,
-libjpeg 6b) — A serves it through FPM, B through the warm CLI bridge. Per-stack caps: web tier
-2.5 CPU, queue tier 2×1 CPU, ~2.25 GiB total. Laravel Redis blocking pop
-(`REDIS_QUEUE_BLOCK_FOR=1`) plus `--sleep=0` removes the 1 s poll floor so web-runtime
-differences actually show up in completion time. k6 uses fixed-arrival-rate executors; the
-server-side `resize_jobs` timestamps produce queue-wait, resize and end-to-end percentiles.
+Fairness controls: same Laravel source, `ResizeImageJob`, fixed JPEG samples, Redis/MySQL,
+8 web workers, 2 queue workers, isolated DB/cache per stack, and matching per-tier caps
+(web 2.5 CPU / 1.28 GiB, queue 2×1 CPU / 512 MiB). Laravel Redis blocking pop
+(`REDIS_QUEUE_BLOCK_FOR=1`) plus `--sleep=0` removes the 1 s poll floor. k6 fixed-arrival-rate
+executors drive both `POST /api/echo` and `POST /api/jobs/resize`; queue-wait, resize and
+end-to-end percentiles come from server timestamps.
+
+Runtime differences (recorded in `bench/results/<stack>/env.txt`):
+
+- **A/B**: static-php-cli **PHP 8.3.32** CLI, NTS, bundled **GD 2.1.0**, no OPcache. A serves it
+  through PHP-FPM, B through the Rust Unix-socket bridge.
+- **C**: FrankenPHP's **PHP 8.3.37 ZTS** with **OPcache** and a system-built **GD 2.1.0**;
+  requests run in Octane's long-lived lifecycle. C is therefore not byte-identical to A/B,
+  which matters for absolute resize time.
 
 ```bash
-./bench/run-bench.sh both      # build + measure A then B, write bench/results/summary.md
-KEEP=1 ./bench/run-bench.sh a  # keep stack A running afterwards
+./bench/run-bench.sh all       # A, B then C (isolated), writes bench/results/summary.md
+KEEP=1 ./bench/run-bench.sh c  # stack C only
 ```
 
-Requires `k6` on the load-generator host (defaults hit the published ports `18081`/`18082`).
-Measured environment: Apple Silicon (Darwin arm64), Docker 29.8.2, Docker VM 14 CPUs / 16 GiB,
-linux/arm64 containers. Raw k6 + server output lives in `bench/results/`; the full generated
-table is [`bench/results/summary.md`](bench/results/summary.md).
+Requires `k6`; default ports `18081` (A), `18082` (B), `18083` (C). Measured environment:
+Apple Silicon (Darwin arm64), Docker 29.8.2, Docker VM 14 CPUs / 16 GiB, linux/arm64
+containers, k6 on the same host. Raw outputs: `bench/results/`; generated table:
+[`bench/results/summary.md`](bench/results/summary.md).
 
-Headline (p50/p95/p99):
+Headline (p50/p95/p99 ms):
 
-- **HTTP control `/api/echo`** — A: 42/51/59 ms at 25/s, then saturates at 100/s (4.8 s p50,
-  755 dropped) and 300/s (12.7 s p50, 3357 dropped). B: 3.1/4.6/7.4 ms at 25/s and still
-  1.2/4.0/21 ms at 300/s, zero dropped.
-- **Resize dispatch** — A: 63 ms at 4/s, saturates at 60–120/s (3.9–9.7 s p50, hundreds
-  dropped). B: 16 ms at 4/s, 5.8 ms p50 / 37 ms p95 at 120/s, zero dropped.
-- **Completion throughput** — at 60/s offered: A 34.8 done/s (269 dropped) vs B 58.7 done/s
-  (0 dropped). At 120/s: A 34.2/s (1227 dropped) vs B 73.1/s (0 dropped, 989 backlog drained
-  in 12.3 s).
-- **Low load (4–20/s)** both keep up and end-to-end is similar (~35–70 ms), dominated by GD +
-  queue: the web speedup is real but small compared with resize work.
-- **Measured at 120/s resize** — A php-fpm ≤226% CPU / 213 MiB (saturated at its 2.0 CPU cap);
-  B web app 28% / 502 MiB, each queue worker ~77–80% / ~78 MiB.
+| Workload | A: Nginx+FPM | B: Rust+warm PHP | C: FrankenPHP+Octane |
+|---|---|---|---|
+| `/api/echo` 25/s | 38.0/40.6/43.5 | 3.6/4.5/6.9 | 4.7/5.9/8.0 |
+| `/api/echo` 100/s | 4371/6050/6114 (drop 728) | 2.8/4.0/11.4 | 3.2/4.8/15.6 |
+| `/api/echo` 300/s | 12911/18708/18884 (drop 3381) | 1.1/2.5/17.4 | 1.2/2.6/17.8 |
+| resize dispatch 4/s | 69.2/77.0/79.4 | 16.1/22.3/40.7 | 17.6/21.0/30.5 |
+| resize dispatch 120/s | 9691/13795/13856 (drop 1228) | 4.2/16.5/66.9 | 4.1/10.6/58.6 |
 
-The warm-worker bridge avoids per-request Laravel bootstrap. At low load, queue wait and
-GD time account for most of the server-side completion time. At higher loads, PHP-FPM's web
-tier saturated and k6 could start fewer iterations within the configured load window.
-The server-side completion percentiles describe received jobs and start at server receipt.
-At 120/s offered, that p95 was 136 ms for A and 11,832 ms for B, where more accepted jobs
-waited in the Redis queue. These are local Redis benchmark results for this configuration.
+| resize rate | A done/s | B done/s | C done/s | A e2e p95 | B e2e p95 | C e2e p95 | B/C backlog@end |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 4/s | 4.04 | 4.04 | 4.04 | 39 ms | 69 ms | 60 ms | 0 / 0 |
+| 20/s | 19.24 | 19.75 | 20.03 | 38 ms | 28 ms | 24 ms | 0 / 0 |
+| 60/s | 34.77 | 58.02 | 57.91 | 140 ms | 81 ms | 25 ms | 0 / 0 |
+| 120/s | 34.16 (drop 1228) | 82.09 | 102.43 | 142 ms | 8798 ms | 3229 ms | 747 / 320 |
+
+- **HTTP**: B and C both avoid per-request Laravel bootstrap, cutting echo latency ~10–14×
+  and staying at ~2–3 ms p50 at 300/s with zero drops. A saturates at its 2 CPU cap and drops
+  most requests from ~100/s upward.
+- **Completion**: B and C both lift resize throughput over A. At 60/s offered they cap around
+  58 jobs/s each. At 120/s, C completes 102.4 jobs/s vs B 82.1 vs A 34.2 (A dropped ~half the
+  offered jobs, so its e2e p95 is not comparable without the dropped/backlog columns).
+- **Resize time**: C's queue workers average ~12–13 ms vs ~16 ms for B, so part of C's job-rate
+  edge is the FrankenPHP PHP 8.3.37 (ZTS, OPcache, system GD) vs static 8.3.32 build — not only
+  Octane's execution mode.
+- **CPU/RAM at 120 /s resize**: A php-fpm ≤233% CPU / 213 MiB (2 CPU cap); B app 21% / 502 MiB,
+  queue workers ~81% / 79 MiB; C frankenphp 29% / 143 MiB, queue workers ~80% / 49 MiB. Both
+  warm designs use far less CPU than FPM; C uses notably less web RAM than B.
+
+Interpretation: for this resize workload both warm designs clearly beat PHP-FPM on web latency
+and throughput. FrankenPHP+Octane has the edge at saturation (≈25% more completed jobs/s and
+lower e2e p95) with much lower web RAM, but its PHP/GD build differs from the Rust stack, so
+treat the absolute job gain as "C's stack" rather than purely "better IPC". Stack B remains
+on par up to ~60 jobs/s and provides the Rust-controlled packaging/queue/schedule model.
 
 ## Scope and next steps
 

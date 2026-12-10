@@ -2,58 +2,58 @@
   "kind": "resize",
   "rate": 60.0,
   "duration": "20s",
-  "since": "2026-12-09T16:18:41.376587Z",
+  "since": "2026-12-10T02:23:28.471129Z",
   "backlog_at_load_end": 0,
   "drain_seconds": 0.05,
   "remaining_after_drain": 0,
   "resources": {
     "bench-a-worker-a-1": {
-      "max_cpu_percent": 34.7,
-      "max_mem_mib": 74.6
+      "max_cpu_percent": 33.4,
+      "max_mem_mib": 75.6
     },
     "bench-a-worker-a-2": {
-      "max_cpu_percent": 36.8,
-      "max_mem_mib": 75.5
+      "max_cpu_percent": 37.1,
+      "max_mem_mib": 78.3
     },
     "bench-a-nginx-a-1": {
-      "max_cpu_percent": 0.9,
-      "max_mem_mib": 14.8
+      "max_cpu_percent": 1.7,
+      "max_mem_mib": 14.0
     },
     "bench-a-fpm-a-1": {
-      "max_cpu_percent": 229.6,
-      "max_mem_mib": 213.4
+      "max_cpu_percent": 234.5,
+      "max_mem_mib": 221.9
     },
     "bench-a-redis-1": {
-      "max_cpu_percent": 2.1,
-      "max_mem_mib": 7.2
+      "max_cpu_percent": 2.3,
+      "max_mem_mib": 6.8
     },
     "bench-a-mysql-1": {
-      "max_cpu_percent": 10.6,
-      "max_mem_mib": 464.9
+      "max_cpu_percent": 11.4,
+      "max_mem_mib": 466.0
     }
   },
   "k6": {
     "http_req_duration": {
-      "p50": 3900.9015,
-      "p95": 6860.20855,
-      "p99": 6900.6024099999995,
-      "avg": 3877.897763948502,
+      "p50": 3945.4925000000003,
+      "p95": 6887.0425,
+      "p99": 6952.922659999999,
+      "avg": 3893.800873390556,
       "count": null
     },
     "http_reqs": {
       "count": 932,
-      "rate": 34.7898600995953
+      "rate": 34.80166746289795
     },
     "http_req_failed_rate": 0,
-    "dropped_iterations": 269,
+    "dropped_iterations": 268,
     "iterations": 932,
     "resize_accepted": 932,
     "resize_rejected": null,
     "resize_dispatch_ms": {
-      "p50": 3900.9015,
-      "p95": 6860.20855,
-      "p99": 6900.6024099999995,
-      "avg": 3877.897763948502,
+      "p50": 3945.4925000000003,
+      "p95": 6887.0425,
+      "p99": 6952.922659999999,
+      "avg": 3893.800873390556,
       "count": null
     }
   },
@@ -63,31 +63,31 @@
     "failed": 0,
     "incomplete": 0,
     "failure_rate": 0.0,
-    "completed_per_second": 34.79,
-    "completion_window_seconds": 26.79,
+    "completed_per_second": 34.77,
+    "completion_window_seconds": 26.8,
     "queue_wait_ms": {
       "count": 932,
-      "p50": 84.0,
-      "p95": 113.0,
-      "p99": 123.69,
-      "avg": 66.86,
-      "max": 139
+      "p50": 85.0,
+      "p95": 118.0,
+      "p99": 137.69,
+      "avg": 71.32,
+      "max": 233
     },
     "resize_ms": {
       "count": 932,
       "p50": 16.0,
       "p95": 18.0,
-      "p99": 25.0,
-      "avg": 15.52,
-      "max": 29
+      "p99": 24.69,
+      "avg": 15.6,
+      "max": 28
     },
     "total_ms": {
       "count": 932,
-      "p50": 105.0,
-      "p95": 135.0,
-      "p99": 145.0,
-      "avg": 87.77,
-      "max": 161
+      "p50": 106.0,
+      "p95": 140.0,
+      "p99": 157.38,
+      "avg": 93.12,
+      "max": 254
     }
   }
 }
