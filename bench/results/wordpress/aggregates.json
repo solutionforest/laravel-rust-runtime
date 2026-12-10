@@ -1,0 +1,1732 @@
+{
+  "a": {
+    "admin": {
+      "10": {
+        "stack": "a",
+        "scenario": "admin",
+        "rate": 10,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 28.1075,
+            "p95": 33.84115,
+            "p99": 36.285419999999995,
+            "avg": 27.08967213114754,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 122,
+            "rate": 10.06895501001077
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 121
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 2.6,
+            "max_mem_mib": 16.8
+          },
+          "fpm": {
+            "max_cpu_percent": 26.4,
+            "max_mem_mib": 62.7
+          },
+          "mysql": {
+            "max_cpu_percent": 4.7,
+            "max_mem_mib": 479.6
+          }
+        }
+      },
+      "20": {
+        "stack": "a",
+        "scenario": "admin",
+        "rate": 20,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 18.604,
+            "p95": 19.938,
+            "p99": 21.7562,
+            "avg": 18.869315352697093,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 241,
+            "rate": 19.91965518663601
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 240
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 2.7,
+            "max_mem_mib": 16.9
+          },
+          "fpm": {
+            "max_cpu_percent": 36.0,
+            "max_mem_mib": 62.8
+          },
+          "mysql": {
+            "max_cpu_percent": 6.8,
+            "max_mem_mib": 480.1
+          }
+        }
+      },
+      "5": {
+        "stack": "a",
+        "scenario": "admin",
+        "rate": 5,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 40.768,
+            "p95": 45.4849,
+            "p99": 64.66803999999998,
+            "avg": 37.59341935483871,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 62,
+            "rate": 5.106069114927981
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 61
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 2.0,
+            "max_mem_mib": 17.2
+          },
+          "fpm": {
+            "max_cpu_percent": 18.7,
+            "max_mem_mib": 64.7
+          },
+          "mysql": {
+            "max_cpu_percent": 4.7,
+            "max_mem_mib": 478.6
+          }
+        }
+      }
+    },
+    "api": {
+      "10": {
+        "stack": "a",
+        "scenario": "api",
+        "rate": 10,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 26.708,
+            "p95": 34.404,
+            "p99": 36.6652,
+            "avg": 24.921595041322306,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 121,
+            "rate": 10.060858214487022
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 121
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 2.1,
+            "max_mem_mib": 16.9
+          },
+          "fpm": {
+            "max_cpu_percent": 26.2,
+            "max_mem_mib": 59.6
+          },
+          "mysql": {
+            "max_cpu_percent": 3.6,
+            "max_mem_mib": 468.6
+          }
+        }
+      },
+      "100": {
+        "stack": "a",
+        "scenario": "api",
+        "rate": 100,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 14.722,
+            "p95": 17.867,
+            "p99": 20.756,
+            "avg": 15.068627810158203,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 1201,
+            "rate": 99.96558220795755
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 1201
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 2.9,
+            "max_mem_mib": 16.9
+          },
+          "fpm": {
+            "max_cpu_percent": 140.1,
+            "max_mem_mib": 59.7
+          },
+          "mysql": {
+            "max_cpu_percent": 19.2,
+            "max_mem_mib": 468.5
+          }
+        }
+      },
+      "200": {
+        "stack": "a",
+        "scenario": "api",
+        "rate": 200,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 764.0045,
+            "p95": 1415.8139999999996,
+            "p99": 1495.3733100000002,
+            "avg": 777.5664063926957,
+            "count": null
+          },
+          "http_reqs": {
+            "rate": 162.4487118262217,
+            "count": 2190
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 210,
+          "iterations": 2190
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 4.1,
+            "max_mem_mib": 18.6
+          },
+          "fpm": {
+            "max_cpu_percent": 210.9,
+            "max_mem_mib": 95.5
+          },
+          "mysql": {
+            "max_cpu_percent": 23.8,
+            "max_mem_mib": 468.5
+          }
+        }
+      },
+      "50": {
+        "stack": "a",
+        "scenario": "api",
+        "rate": 50,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 13.759,
+            "p95": 15.52,
+            "p99": 17.648,
+            "avg": 13.813519134775364,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 601,
+            "rate": 50.018047277124865
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 601
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 2.3,
+            "max_mem_mib": 17.1
+          },
+          "fpm": {
+            "max_cpu_percent": 66.0,
+            "max_mem_mib": 59.6
+          },
+          "mysql": {
+            "max_cpu_percent": 9.9,
+            "max_mem_mib": 468.5
+          }
+        }
+      }
+    },
+    "home": {
+      "10": {
+        "stack": "a",
+        "scenario": "home",
+        "rate": 10,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 24.313,
+            "p95": 32.283,
+            "p99": 36.7666,
+            "avg": 26.49679338842977,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 121,
+            "rate": 10.05841779425548
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 121
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 1.6,
+            "max_mem_mib": 10.6
+          },
+          "fpm": {
+            "max_cpu_percent": 26.8,
+            "max_mem_mib": 53.3
+          },
+          "mysql": {
+            "max_cpu_percent": 4.4,
+            "max_mem_mib": 460.4
+          }
+        }
+      },
+      "100": {
+        "stack": "a",
+        "scenario": "home",
+        "rate": 100,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 22.237499999999997,
+            "p95": 28.904249999999998,
+            "p99": 36.70711,
+            "avg": 22.955394166666636,
+            "count": null
+          },
+          "http_reqs": {
+            "rate": 99.90177990006158,
+            "count": 1200
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 1200
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 3.5,
+            "max_mem_mib": 10.8
+          },
+          "fpm": {
+            "max_cpu_percent": 214.8,
+            "max_mem_mib": 67.8
+          },
+          "mysql": {
+            "max_cpu_percent": 17.6,
+            "max_mem_mib": 461.9
+          }
+        }
+      },
+      "200": {
+        "stack": "a",
+        "scenario": "home",
+        "rate": 200,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 3263.9970000000003,
+            "p95": 6257.0409,
+            "p99": 6295.79885,
+            "avg": 3308.76480489192,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 1758,
+            "rate": 96.31067654798869
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 642,
+          "iterations": 1758
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 4.3,
+            "max_mem_mib": 18.6
+          },
+          "fpm": {
+            "max_cpu_percent": 215.4,
+            "max_mem_mib": 97.5
+          },
+          "mysql": {
+            "max_cpu_percent": 21.1,
+            "max_mem_mib": 467.5
+          }
+        }
+      },
+      "50": {
+        "stack": "a",
+        "scenario": "home",
+        "rate": 50,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 23.32,
+            "p95": 26.808,
+            "p99": 30.056,
+            "avg": 23.736252911813665,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 601,
+            "rate": 49.986160237830994
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 601
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 2.4,
+            "max_mem_mib": 10.9
+          },
+          "fpm": {
+            "max_cpu_percent": 114.0,
+            "max_mem_mib": 60.3
+          },
+          "mysql": {
+            "max_cpu_percent": 14.3,
+            "max_mem_mib": 460.9
+          }
+        }
+      }
+    },
+    "post": {
+      "10": {
+        "stack": "a",
+        "scenario": "post",
+        "rate": 10,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 25.766,
+            "p95": 33.119,
+            "p99": 36.688399999999994,
+            "avg": 27.159132231404968,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 121,
+            "rate": 10.05737691973299
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 121
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 1.7,
+            "max_mem_mib": 16.6
+          },
+          "fpm": {
+            "max_cpu_percent": 28.3,
+            "max_mem_mib": 59.6
+          },
+          "mysql": {
+            "max_cpu_percent": 5.2,
+            "max_mem_mib": 467.8
+          }
+        }
+      },
+      "100": {
+        "stack": "a",
+        "scenario": "post",
+        "rate": 100,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 439.018,
+            "p95": 631.0939999999999,
+            "p99": 682.75622,
+            "avg": 385.56047619047644,
+            "count": null
+          },
+          "http_reqs": {
+            "rate": 91.57916495500847,
+            "count": 1155
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 45,
+          "iterations": 1155
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 2.5,
+            "max_mem_mib": 16.4
+          },
+          "fpm": {
+            "max_cpu_percent": 210.9,
+            "max_mem_mib": 97.4
+          },
+          "mysql": {
+            "max_cpu_percent": 22.2,
+            "max_mem_mib": 468.4
+          }
+        }
+      },
+      "200": {
+        "stack": "a",
+        "scenario": "post",
+        "rate": 200,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 3436.471,
+            "p95": 6276.6894,
+            "p99": 6352.837280000001,
+            "avg": 3396.1692434782585,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 1725,
+            "rate": 94.22045708009655
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 675,
+          "iterations": 1725
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 2.5,
+            "max_mem_mib": 19.4
+          },
+          "fpm": {
+            "max_cpu_percent": 211.3,
+            "max_mem_mib": 97.5
+          },
+          "mysql": {
+            "max_cpu_percent": 21.4,
+            "max_mem_mib": 469.5
+          }
+        }
+      },
+      "50": {
+        "stack": "a",
+        "scenario": "post",
+        "rate": 50,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 24.501,
+            "p95": 27.543,
+            "p99": 29.448,
+            "avg": 24.629252911813634,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 601,
+            "rate": 49.98342895471011
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 601
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 1.8,
+            "max_mem_mib": 16.7
+          },
+          "fpm": {
+            "max_cpu_percent": 116.3,
+            "max_mem_mib": 59.5
+          },
+          "mysql": {
+            "max_cpu_percent": 12.5,
+            "max_mem_mib": 467.9
+          }
+        }
+      }
+    },
+    "search": {
+      "10": {
+        "stack": "a",
+        "scenario": "search",
+        "rate": 10,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 24.96,
+            "p95": 34.815,
+            "p99": 35.332,
+            "avg": 26.648438016528925,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 121,
+            "rate": 10.060382247964975
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 121
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 1.4,
+            "max_mem_mib": 16.4
+          },
+          "fpm": {
+            "max_cpu_percent": 26.5,
+            "max_mem_mib": 61.3
+          },
+          "mysql": {
+            "max_cpu_percent": 5.3,
+            "max_mem_mib": 469.6
+          }
+        }
+      },
+      "100": {
+        "stack": "a",
+        "scenario": "search",
+        "rate": 100,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 219.4265,
+            "p95": 344.00505,
+            "p99": 367.45207999999997,
+            "avg": 217.18628040540548,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 1184,
+            "rate": 95.88369049198214
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 17,
+          "iterations": 1184
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 2.0,
+            "max_mem_mib": 16.9
+          },
+          "fpm": {
+            "max_cpu_percent": 211.9,
+            "max_mem_mib": 97.9
+          },
+          "mysql": {
+            "max_cpu_percent": 23.9,
+            "max_mem_mib": 471.4
+          }
+        }
+      },
+      "200": {
+        "stack": "a",
+        "scenario": "search",
+        "rate": 200,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 3379.531,
+            "p95": 6315.1487,
+            "p99": 6381.37994,
+            "avg": 3384.2098471741665,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 1734,
+            "rate": 94.66926331971693
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 667,
+          "iterations": 1734
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 3.5,
+            "max_mem_mib": 19.1
+          },
+          "fpm": {
+            "max_cpu_percent": 211.4,
+            "max_mem_mib": 97.5
+          },
+          "mysql": {
+            "max_cpu_percent": 23.9,
+            "max_mem_mib": 473.1
+          }
+        }
+      },
+      "50": {
+        "stack": "a",
+        "scenario": "search",
+        "rate": 50,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 22.582,
+            "p95": 25.16655,
+            "p99": 27.625989999999998,
+            "avg": 22.693245000000005,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 600,
+            "rate": 49.99261359134188
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 600
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 2.1,
+            "max_mem_mib": 16.5
+          },
+          "fpm": {
+            "max_cpu_percent": 109.1,
+            "max_mem_mib": 61.6
+          },
+          "mysql": {
+            "max_cpu_percent": 13.1,
+            "max_mem_mib": 470.1
+          }
+        }
+      }
+    },
+    "static": {
+      "10": {
+        "stack": "a",
+        "scenario": "static",
+        "rate": 10,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 0.857,
+            "p95": 1.158,
+            "p99": 1.8879999999999997,
+            "avg": 0.8273140495867768,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 121,
+            "rate": 10.082194885494179
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 121
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 0.3,
+            "max_mem_mib": 10.6
+          },
+          "fpm": {
+            "max_cpu_percent": 0.0,
+            "max_mem_mib": 46.2
+          },
+          "mysql": {
+            "max_cpu_percent": 4.7,
+            "max_mem_mib": 459.9
+          }
+        }
+      },
+      "100": {
+        "stack": "a",
+        "scenario": "static",
+        "rate": 100,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 0.552,
+            "p95": 0.8925499999999994,
+            "p99": 2.5071799999999986,
+            "avg": 0.614148333333333,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 1200,
+            "rate": 99.99665011222125
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 1200
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 3.5,
+            "max_mem_mib": 10.8
+          },
+          "fpm": {
+            "max_cpu_percent": 2.9,
+            "max_mem_mib": 46.6
+          },
+          "mysql": {
+            "max_cpu_percent": 3.7,
+            "max_mem_mib": 460.6
+          }
+        }
+      },
+      "200": {
+        "stack": "a",
+        "scenario": "static",
+        "rate": 200,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 0.489,
+            "p95": 0.7700499999999999,
+            "p99": 1.3161599999999998,
+            "avg": 0.5212508333333346,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 2400,
+            "rate": 199.98585100104168
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 2400
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 4.0,
+            "max_mem_mib": 11.3
+          },
+          "fpm": {
+            "max_cpu_percent": 1.8,
+            "max_mem_mib": 46.6
+          },
+          "mysql": {
+            "max_cpu_percent": 4.3,
+            "max_mem_mib": 460.1
+          }
+        }
+      },
+      "50": {
+        "stack": "a",
+        "scenario": "static",
+        "rate": 50,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 0.677,
+            "p95": 1.0268499999999996,
+            "p99": 2.0919999999999996,
+            "avg": 0.7387250000000005,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 600,
+            "rate": 49.998066741419336
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 600
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 2.5,
+            "max_mem_mib": 11.7
+          },
+          "fpm": {
+            "max_cpu_percent": 0.0,
+            "max_mem_mib": 46.2
+          },
+          "mysql": {
+            "max_cpu_percent": 4.1,
+            "max_mem_mib": 460.2
+          }
+        }
+      }
+    }
+  },
+  "b": {
+    "admin": {
+      "10": {
+        "stack": "b",
+        "scenario": "admin",
+        "rate": 10,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 26.154,
+            "p95": 33.215,
+            "p99": 37.0854,
+            "avg": 26.500495867768596,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 121,
+            "rate": 10.013629294284923
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 120
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 1.7,
+            "max_mem_mib": 26.6
+          },
+          "fpm": {
+            "max_cpu_percent": 25.9,
+            "max_mem_mib": 68.1
+          },
+          "mysql": {
+            "max_cpu_percent": 6.3,
+            "max_mem_mib": 479.5
+          }
+        }
+      },
+      "20": {
+        "stack": "b",
+        "scenario": "admin",
+        "rate": 20,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 20.003999999999998,
+            "p95": 21.6433,
+            "p99": 23.385959999999997,
+            "avg": 20.368450413223126,
+            "count": null
+          },
+          "http_reqs": {
+            "rate": 19.965700247021914,
+            "count": 242
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 241
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 2.1,
+            "max_mem_mib": 26.5
+          },
+          "fpm": {
+            "max_cpu_percent": 35.0,
+            "max_mem_mib": 68.2
+          },
+          "mysql": {
+            "max_cpu_percent": 7.8,
+            "max_mem_mib": 480.2
+          }
+        }
+      },
+      "5": {
+        "stack": "b",
+        "scenario": "admin",
+        "rate": 5,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 41.8525,
+            "p95": 51.01395,
+            "p99": 71.24937999999997,
+            "avg": 40.231387096774206,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 62,
+            "rate": 5.1066675781793744
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 61
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 0.5,
+            "max_mem_mib": 26.3
+          },
+          "fpm": {
+            "max_cpu_percent": 17.9,
+            "max_mem_mib": 67.8
+          },
+          "mysql": {
+            "max_cpu_percent": 5.3,
+            "max_mem_mib": 479.1
+          }
+        }
+      }
+    },
+    "api": {
+      "10": {
+        "stack": "b",
+        "scenario": "api",
+        "rate": 10,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 26.933,
+            "p95": 34.533,
+            "p99": 36.2616,
+            "avg": 25.382264462809914,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 121,
+            "rate": 10.062968401031744
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 121
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 0.4,
+            "max_mem_mib": 27.8
+          },
+          "fpm": {
+            "max_cpu_percent": 24.8,
+            "max_mem_mib": 59.3
+          },
+          "mysql": {
+            "max_cpu_percent": 4.1,
+            "max_mem_mib": 473.8
+          }
+        }
+      },
+      "100": {
+        "stack": "b",
+        "scenario": "api",
+        "rate": 100,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 15.613,
+            "p95": 18.395,
+            "p99": 20.342,
+            "avg": 15.779018318068282,
+            "count": null
+          },
+          "http_reqs": {
+            "rate": 99.93561184309394,
+            "count": 1201
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 1201
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 3.1,
+            "max_mem_mib": 28.1
+          },
+          "fpm": {
+            "max_cpu_percent": 139.5,
+            "max_mem_mib": 59.1
+          },
+          "mysql": {
+            "max_cpu_percent": 21.8,
+            "max_mem_mib": 473.3
+          }
+        }
+      },
+      "200": {
+        "stack": "b",
+        "scenario": "api",
+        "rate": 200,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 927.289,
+            "p95": 1640.464,
+            "p99": 1706.64752,
+            "avg": 909.0280361278373,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 2159,
+            "rate": 157.85051899481314
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 242,
+          "iterations": 2159
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 4.5,
+            "max_mem_mib": 26.7
+          },
+          "fpm": {
+            "max_cpu_percent": 214.4,
+            "max_mem_mib": 94.6
+          },
+          "mysql": {
+            "max_cpu_percent": 27.6,
+            "max_mem_mib": 475.4
+          }
+        }
+      },
+      "50": {
+        "stack": "b",
+        "scenario": "api",
+        "rate": 50,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 15.221,
+            "p95": 18.292,
+            "p99": 19.787,
+            "avg": 15.512199667221308,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 601,
+            "rate": 50.011267097445916
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 601
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 1.7,
+            "max_mem_mib": 28.2
+          },
+          "fpm": {
+            "max_cpu_percent": 69.5,
+            "max_mem_mib": 59.0
+          },
+          "mysql": {
+            "max_cpu_percent": 11.5,
+            "max_mem_mib": 473.1
+          }
+        }
+      }
+    },
+    "home": {
+      "10": {
+        "stack": "b",
+        "scenario": "home",
+        "rate": 10,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 24.92,
+            "p95": 34.469,
+            "p99": 36.6674,
+            "avg": 26.83569421487604,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 121,
+            "rate": 10.06314917188183
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 121
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 1.7,
+            "max_mem_mib": 3.5
+          },
+          "fpm": {
+            "max_cpu_percent": 25.7,
+            "max_mem_mib": 60.9
+          },
+          "mysql": {
+            "max_cpu_percent": 4.6,
+            "max_mem_mib": 465.0
+          }
+        }
+      },
+      "100": {
+        "stack": "b",
+        "scenario": "home",
+        "rate": 100,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 22.152,
+            "p95": 26.669,
+            "p99": 32.459,
+            "avg": 22.602142381348866,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 1201,
+            "rate": 99.89435818124397
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 1201
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 3.2,
+            "max_mem_mib": 3.1
+          },
+          "fpm": {
+            "max_cpu_percent": 207.4,
+            "max_mem_mib": 75.2
+          },
+          "mysql": {
+            "max_cpu_percent": 17.0,
+            "max_mem_mib": 465.9
+          }
+        }
+      },
+      "200": {
+        "stack": "b",
+        "scenario": "home",
+        "rate": 200,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 3038.0555,
+            "p95": 6164.909099999999,
+            "p99": 6392.6445699999995,
+            "avg": 3139.126323888891,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 1800,
+            "rate": 98.18515112140261
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 601,
+          "iterations": 1800
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 4.4,
+            "max_mem_mib": 27.6
+          },
+          "fpm": {
+            "max_cpu_percent": 212.5,
+            "max_mem_mib": 109.1
+          },
+          "mysql": {
+            "max_cpu_percent": 21.7,
+            "max_mem_mib": 470.4
+          }
+        }
+      },
+      "50": {
+        "stack": "b",
+        "scenario": "home",
+        "rate": 50,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 22.436,
+            "p95": 24.706,
+            "p99": 26.044,
+            "avg": 22.465579034941744,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 601,
+            "rate": 49.98262251418579
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 601
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 2.3,
+            "max_mem_mib": 3.1
+          },
+          "fpm": {
+            "max_cpu_percent": 105.2,
+            "max_mem_mib": 68.3
+          },
+          "mysql": {
+            "max_cpu_percent": 11.2,
+            "max_mem_mib": 464.7
+          }
+        }
+      }
+    },
+    "post": {
+      "10": {
+        "stack": "b",
+        "scenario": "post",
+        "rate": 10,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 26.407,
+            "p95": 36.39,
+            "p99": 38.1588,
+            "avg": 27.96695041322314,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 121,
+            "rate": 10.062701441145173
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 121
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 1.6,
+            "max_mem_mib": 27.4
+          },
+          "fpm": {
+            "max_cpu_percent": 26.1,
+            "max_mem_mib": 72.1
+          },
+          "mysql": {
+            "max_cpu_percent": 5.0,
+            "max_mem_mib": 471.1
+          }
+        }
+      },
+      "100": {
+        "stack": "b",
+        "scenario": "post",
+        "rate": 100,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 475.275,
+            "p95": 731.8350999999999,
+            "p99": 775.13008,
+            "avg": 437.4964725370531,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 1147,
+            "rate": 89.97515211056448
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 53,
+          "iterations": 1147
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 2.6,
+            "max_mem_mib": 26.7
+          },
+          "fpm": {
+            "max_cpu_percent": 214.0,
+            "max_mem_mib": 96.4
+          },
+          "mysql": {
+            "max_cpu_percent": 23.6,
+            "max_mem_mib": 473.0
+          }
+        }
+      },
+      "200": {
+        "stack": "b",
+        "scenario": "post",
+        "rate": 200,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 3643.464,
+            "p95": 6981.4338,
+            "p99": 7002.46676,
+            "avg": 3709.700494937459,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 1679,
+            "rate": 88.58918997664232
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 722,
+          "iterations": 1679
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 4.0,
+            "max_mem_mib": 26.9
+          },
+          "fpm": {
+            "max_cpu_percent": 209.0,
+            "max_mem_mib": 97.0
+          },
+          "mysql": {
+            "max_cpu_percent": 23.1,
+            "max_mem_mib": 474.6
+          }
+        }
+      },
+      "50": {
+        "stack": "b",
+        "scenario": "post",
+        "rate": 50,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 25.317,
+            "p95": 29.161,
+            "p99": 34.782,
+            "avg": 25.836196339434263,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 601,
+            "rate": 49.94108862764963
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 601
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 3.0,
+            "max_mem_mib": 27.0
+          },
+          "fpm": {
+            "max_cpu_percent": 117.4,
+            "max_mem_mib": 72.0
+          },
+          "mysql": {
+            "max_cpu_percent": 15.3,
+            "max_mem_mib": 472.5
+          }
+        }
+      }
+    },
+    "search": {
+      "10": {
+        "stack": "b",
+        "scenario": "search",
+        "rate": 10,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 28.033,
+            "p95": 36.292,
+            "p99": 38.3228,
+            "avg": 29.07494214876033,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 121,
+            "rate": 10.060890839500686
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 121
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 0.4,
+            "max_mem_mib": 25.5
+          },
+          "fpm": {
+            "max_cpu_percent": 27.1,
+            "max_mem_mib": 58.2
+          },
+          "mysql": {
+            "max_cpu_percent": 5.7,
+            "max_mem_mib": 476.2
+          }
+        }
+      },
+      "100": {
+        "stack": "b",
+        "scenario": "search",
+        "rate": 100,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 331.7025,
+            "p95": 595.6989500000001,
+            "p99": 708.4017299999999,
+            "avg": 333.69270431034454,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 1160,
+            "rate": 91.41572459216175
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 40,
+          "iterations": 1160
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 3.5,
+            "max_mem_mib": 26.9
+          },
+          "fpm": {
+            "max_cpu_percent": 214.3,
+            "max_mem_mib": 95.0
+          },
+          "mysql": {
+            "max_cpu_percent": 26.2,
+            "max_mem_mib": 476.0
+          }
+        }
+      },
+      "200": {
+        "stack": "b",
+        "scenario": "search",
+        "rate": 200,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 3933.0905000000002,
+            "p95": 6998.99645,
+            "p99": 7151.49085,
+            "avg": 3975.647490625001,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 1600,
+            "rate": 85.06882599703323
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 800,
+          "iterations": 1600
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 3.0,
+            "max_mem_mib": 27.8
+          },
+          "fpm": {
+            "max_cpu_percent": 214.1,
+            "max_mem_mib": 96.0
+          },
+          "mysql": {
+            "max_cpu_percent": 26.9,
+            "max_mem_mib": 476.0
+          }
+        }
+      },
+      "50": {
+        "stack": "b",
+        "scenario": "search",
+        "rate": 50,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 25.354,
+            "p95": 28.447,
+            "p99": 30.556,
+            "avg": 25.58683693843595,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 601,
+            "rate": 49.971621772860104
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 601
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 2.5,
+            "max_mem_mib": 26.1
+          },
+          "fpm": {
+            "max_cpu_percent": 114.3,
+            "max_mem_mib": 58.4
+          },
+          "mysql": {
+            "max_cpu_percent": 15.1,
+            "max_mem_mib": 476.0
+          }
+        }
+      }
+    },
+    "static": {
+      "10": {
+        "stack": "b",
+        "scenario": "static",
+        "rate": 10,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 0.8645,
+            "p95": 1.4382,
+            "p99": 1.50458,
+            "avg": 0.8648000000000001,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 120,
+            "rate": 9.99960168253298
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 120
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 2.0,
+            "max_mem_mib": 3.1
+          },
+          "fpm": {
+            "max_cpu_percent": 1.9,
+            "max_mem_mib": 42.9
+          },
+          "mysql": {
+            "max_cpu_percent": 4.2,
+            "max_mem_mib": 471.4
+          }
+        }
+      },
+      "100": {
+        "stack": "b",
+        "scenario": "static",
+        "rate": 100,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 0.581,
+            "p95": 0.9431499999999998,
+            "p99": 1.87208,
+            "avg": 0.6223774999999999,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 1200,
+            "rate": 99.9941670069246
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 1200
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 4.2,
+            "max_mem_mib": 3.6
+          },
+          "fpm": {
+            "max_cpu_percent": 1.9,
+            "max_mem_mib": 42.5
+          },
+          "mysql": {
+            "max_cpu_percent": 0.5,
+            "max_mem_mib": 465.6
+          }
+        }
+      },
+      "200": {
+        "stack": "b",
+        "scenario": "static",
+        "rate": 200,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 0.539,
+            "p95": 0.948,
+            "p99": 2.629,
+            "avg": 0.6090241566014146,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 2401,
+            "rate": 200.0501083445058
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 2401
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 5.8,
+            "max_mem_mib": 4.5
+          },
+          "fpm": {
+            "max_cpu_percent": 1.7,
+            "max_mem_mib": 47.8
+          },
+          "mysql": {
+            "max_cpu_percent": 3.4,
+            "max_mem_mib": 465.7
+          }
+        }
+      },
+      "50": {
+        "stack": "b",
+        "scenario": "static",
+        "rate": 50,
+        "duration": "12s",
+        "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+        "k6": {
+          "http_req_duration": {
+            "p50": 0.73,
+            "p95": 1.058,
+            "p99": 2.197,
+            "avg": 0.7626272878535777,
+            "count": null
+          },
+          "http_reqs": {
+            "count": 601,
+            "rate": 50.07404459806039
+          },
+          "http_req_failed_rate": 0,
+          "dropped_iterations": 0,
+          "iterations": 601
+        },
+        "resources": {
+          "web": {
+            "max_cpu_percent": 2.4,
+            "max_mem_mib": 4.2
+          },
+          "fpm": {
+            "max_cpu_percent": 0.8,
+            "max_mem_mib": 43.0
+          },
+          "mysql": {
+            "max_cpu_percent": 0.5,
+            "max_mem_mib": 465.8
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,54 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /Users/alan/multica_workspaces_desktop-api.multica.ai/ah-lam-f29a-58574e2856a9/ahl-718-672cb71ca566/workdir/laravel-rust-poc/bench/k6/wordpress.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 300 max VUs, 42s max duration (incl. graceful stop):
+              * post: 100.00 iterations/s for 12s (maxVUs: 20-300, gracefulStop: 30s)
+
+
+running (01.0s), 013/020 VUs, 87 complete and 0 interrupted iterations
+post   [   8% ] 013/020 VUs  01.0s/12s  100.00 iters/s
+
+running (02.0s), 020/023 VUs, 177 complete and 0 interrupted iterations
+post   [  17% ] 020/023 VUs  02.0s/12s  100.00 iters/s
+
+running (03.0s), 025/028 VUs, 267 complete and 0 interrupted iterations
+post   [  25% ] 025/028 VUs  03.0s/12s  100.00 iters/s
+
+running (04.0s), 029/034 VUs, 357 complete and 0 interrupted iterations
+post   [  33% ] 029/034 VUs  04.0s/12s  100.00 iters/s
+
+running (05.0s), 033/038 VUs, 449 complete and 0 interrupted iterations
+post   [  42% ] 033/038 VUs  05.0s/12s  100.00 iters/s
+
+running (06.0s), 042/045 VUs, 533 complete and 0 interrupted iterations
+post   [  50% ] 042/045 VUs  06.0s/12s  100.00 iters/s
+
+running (07.0s), 047/052 VUs, 621 complete and 0 interrupted iterations
+post   [  58% ] 047/052 VUs  07.0s/12s  100.00 iters/s
+
+running (08.0s), 051/055 VUs, 714 complete and 0 interrupted iterations
+post   [  67% ] 051/055 VUs  08.0s/12s  100.00 iters/s
+
+running (09.0s), 055/058 VUs, 807 complete and 0 interrupted iterations
+post   [  75% ] 055/058 VUs  09.0s/12s  100.00 iters/s
+
+running (10.0s), 058/063 VUs, 899 complete and 0 interrupted iterations
+post   [  83% ] 058/063 VUs  10.0s/12s  100.00 iters/s
+
+running (11.0s), 064/067 VUs, 989 complete and 0 interrupted iterations
+post   [  92% ] 064/067 VUs  11.0s/12s  100.00 iters/s
+
+running (12.0s), 068/073 VUs, 1079 complete and 0 interrupted iterations
+post   [ 100% ] 068/073 VUs  12.0s/12s  100.00 iters/s
+
+running (12.7s), 000/073 VUs, 1147 complete and 0 interrupted iterations
+post ✓ [ 100% ] 000/073 VUs  12s  100.00 iters/s

@@ -1,0 +1,44 @@
+{
+  "stack": "a",
+  "scenario": "php",
+  "rate": 1000,
+  "duration": "12s",
+  "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+  "k6": {
+    "http_req_duration": {
+      "p50": 0.467,
+      "p95": 0.808,
+      "p99": 2.29708,
+      "avg": 0.6449019084923758,
+      "count": null
+    },
+    "http_reqs": {
+      "count": 11999,
+      "rate": 999.8280152493146
+    },
+    "http_req_failed_rate": 0,
+    "dropped_iterations": 2,
+    "iterations": 11999,
+    "timeouts": 0,
+    "data_received": 2423798,
+    "data_sent": 1019915
+  },
+  "resources": {
+    "web": {
+      "max_cpu_percent": 12.1,
+      "max_mem_mib": 12.9
+    },
+    "fpm": {
+      "max_cpu_percent": 13.0,
+      "max_mem_mib": 48.8
+    },
+    "mysql": {
+      "max_cpu_percent": 3.0,
+      "max_mem_mib": 462.5
+    }
+  },
+  "k6_host": {
+    "max_cpu_percent": 42.5,
+    "max_rss_mib": 59.0
+  }
+}

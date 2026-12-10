@@ -1,0 +1,92 @@
+# W-B: Rust -> FastCGI -> PHP-FPM (#9), with FPM externalised as a separate
+# service so Rust and FPM CPU/RAM can be measured independently. Same image,
+# FPM config, OPcache settings and MySQL as W-A.
+name: wpbench-b
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: demo-root
+      MYSQL_DATABASE: wordpress
+      MYSQL_USER: wordpress
+      MYSQL_PASSWORD: wordpress
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pdemo-root"]
+      interval: 3s
+      timeout: 4s
+      retries: 40
+    volumes:
+      - wb-mysql:/var/lib/mysql
+
+  wordpress-b:
+    image: laravel-rust-wpbench-b:latest
+    build:
+      context: ../..
+      dockerfile: deploy/wordpress/Dockerfile
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "${WB_PORT:-18092}:8080"
+    environment:
+      WORDPRESS_DB_HOST: mysql:3306
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_HOME', getenv('WP_HOME_URL') ?: 'http://127.0.0.1:18092');
+        define('WP_SITEURL', getenv('WP_HOME_URL') ?: 'http://127.0.0.1:18092');
+      WP_HOME_URL: "http://127.0.0.1:${WB_PORT:-18092}"
+      WEB_KIND: fastcgi
+      FASTCGI_DOCROOT: /var/www/html
+      PHP_FPM_BIN: /usr/local/sbin/php-fpm
+      MANAGE_PHP_FPM: "false"
+      HTTP_LISTEN: 0.0.0.0:8080
+      STATE_DIR: /data
+    volumes:
+      - wb-html:/var/www/html
+      - wb-sock:/data/runtime
+    cpus: 0.5
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
+
+  fpm-b:
+    image: laravel-rust-wpbench-b:latest
+    build:
+      context: ../..
+      dockerfile: deploy/wordpress/Dockerfile
+    depends_on:
+      wordpress-b:
+        condition: service_started
+    entrypoint: ["/usr/local/sbin/php-fpm", "-F"]
+    environment:
+      WORDPRESS_DB_HOST: mysql:3306
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_HOME', getenv('WP_HOME_URL') ?: 'http://127.0.0.1:18092');
+        define('WP_SITEURL', getenv('WP_HOME_URL') ?: 'http://127.0.0.1:18092');
+      WP_HOME_URL: "http://127.0.0.1:${WB_PORT:-18092}"
+    volumes:
+      - wb-html:/var/www/html
+      - wb-sock:/data/runtime
+    cpus: 2.0
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "test -S /data/runtime/php-fpm.sock"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
+
+volumes:
+  wb-mysql:
+  wb-html:
+  wb-sock:

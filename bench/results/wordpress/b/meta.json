@@ -1,0 +1,7 @@
+{
+  "stack": "b",
+  "project": "wpbench-b",
+  "port": 18092,
+  "static_path": "/wp-content/themes/twentytwentyfive/style.css",
+  "php": "PHP 8.3.28 (cli) (built: Nov 20 2025 20:04:29) (NTS)"
+}

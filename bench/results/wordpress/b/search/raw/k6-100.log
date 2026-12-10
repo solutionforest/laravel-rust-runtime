@@ -1,0 +1,54 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /Users/alan/multica_workspaces_desktop-api.multica.ai/ah-lam-f29a-58574e2856a9/ahl-718-672cb71ca566/workdir/laravel-rust-poc/bench/k6/wordpress.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 300 max VUs, 42s max duration (incl. graceful stop):
+              * search: 100.00 iterations/s for 12s (maxVUs: 20-300, gracefulStop: 30s)
+
+
+running (01.0s), 007/020 VUs, 93 complete and 0 interrupted iterations
+search   [   8% ] 007/020 VUs  01.0s/12s  100.00 iters/s
+
+running (02.0s), 012/020 VUs, 188 complete and 0 interrupted iterations
+search   [  17% ] 012/020 VUs  02.0s/12s  100.00 iters/s
+
+running (03.0s), 018/023 VUs, 279 complete and 0 interrupted iterations
+search   [  25% ] 018/023 VUs  03.0s/12s  100.00 iters/s
+
+running (04.0s), 021/027 VUs, 372 complete and 0 interrupted iterations
+search   [  33% ] 021/027 VUs  04.0s/12s  100.00 iters/s
+
+running (05.0s), 025/029 VUs, 466 complete and 0 interrupted iterations
+search   [  42% ] 025/029 VUs  05.0s/12s  100.00 iters/s
+
+running (06.0s), 030/034 VUs, 556 complete and 0 interrupted iterations
+search   [  50% ] 030/034 VUs  06.0s/12s  100.00 iters/s
+
+running (07.0s), 034/038 VUs, 648 complete and 0 interrupted iterations
+search   [  58% ] 034/038 VUs  07.0s/12s  100.00 iters/s
+
+running (08.0s), 037/041 VUs, 742 complete and 0 interrupted iterations
+search   [  67% ] 037/041 VUs  08.0s/12s  100.00 iters/s
+
+running (09.0s), 042/047 VUs, 831 complete and 0 interrupted iterations
+search   [  75% ] 042/047 VUs  09.0s/12s  100.00 iters/s
+
+running (10.0s), 046/052 VUs, 922 complete and 0 interrupted iterations
+search   [  83% ] 046/052 VUs  10.0s/12s  100.00 iters/s
+
+running (11.0s), 051/056 VUs, 1013 complete and 0 interrupted iterations
+search   [  92% ] 051/056 VUs  11.0s/12s  100.00 iters/s
+
+running (12.0s), 055/060 VUs, 1105 complete and 0 interrupted iterations
+search   [ 100% ] 055/060 VUs  12.0s/12s  100.00 iters/s
+
+running (12.7s), 000/060 VUs, 1160 complete and 0 interrupted iterations
+search ✓ [ 100% ] 000/060 VUs  12s  100.00 iters/s

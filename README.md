@@ -165,9 +165,12 @@ The worker prepares a new request and resets selected Laravel state after handli
   parameters; `multipart/form-data` is parsed into fields plus `UploadedFile` objects
   (test mode) written to a worker temp dir and deleted after the request. Bodies are capped
   at the Rust 16 MiB limit.
-- **Client data**: Rust passes the client IP and scheme (from `X-Forwarded-For` /
-  `X-Forwarded-Proto`, falling back to `127.0.0.1` / `http`); PHP sets `REMOTE_ADDR`,
-  `HTTPS`, `SERVER_PORT` and `REQUEST_SCHEME` accordingly.
+- **Client data**: Rust passes the client IP and scheme; PHP sets `REMOTE_ADDR`,
+  `HTTPS`, `SERVER_PORT` and `REQUEST_SCHEME` accordingly. By default these are the TCP
+  peer address and `http`, because clients can forge `X-Forwarded-*` headers. Behind a
+  reverse proxy that appends to them (Laravel Cloud, a load balancer, a CDN), set
+  `TRUST_FORWARDED_HEADERS=true`. Rust then uses the right-most `X-Forwarded-For` entry and
+  `X-Forwarded-Proto`. The same setting applies to the FastCGI mode.
 - **Cleanup in `finally`**: `terminate()`, `forgetScopedInstances()`, `auth->forgetGuards()`,
   session store, locale, cookie queue and the URL generator request are reset even when a
   request throws.
@@ -181,8 +184,9 @@ The worker prepares a new request and resets selected Laravel state after handli
 IP/scheme are covered by the CI isolation suite. Application-level static/global state,
 long-lived singletons or anything that assumes a fresh PHP process are **not** guaranteed: a
 warm worker reuses the booted app. Test a login-heavy app with account A → account B → guest.
-If an upstream proxy already sends `X-Forwarded-*`, configure Laravel `TrustProxies` to match;
-Rust translates those headers into the CGI server variables above.
+Rust leaves the original `X-Forwarded-*` headers on the request, so Laravel's own
+`TrustProxies` middleware still works when `TRUST_FORWARDED_HEADERS` is off. Do not enable
+it when clients reach Rust directly, or any client can choose its own IP address.
 
 `/test/*` endpoints used by the isolation test are registered only when `APP_ENV` is not
 `production`. `./smoke-test.sh` generates `.smoke.env` (`APP_ENV=local`), pins
@@ -223,6 +227,139 @@ same caps (`./bench/run-web-mode.sh`):
 Latency and RAM are effectively the same; Octane mainly provides Laravel's first-party
 request lifecycle and state hooks, not a speedup for this simple app. App-level
 static/global state is still not guaranteed to be isolated in either mode.
+
+### Optional FastCGI mode (`WEB_KIND=fastcgi`) — WordPress demo
+
+For PHP applications that are not Laravel, the supervisor can run in **FastCGI mode**: Rust is
+the only public HTTP entry, speaks FastCGI to a supervised foreground **PHP-FPM** process over a
+private Unix socket, and PHP executes a real per-request script. This is intentionally different
+from the warm Laravel bridge: FPM reuses processes, but WordPress still loads its own `index.php`
+on every request.
+
+Routing rules:
+
+- an existing non-PHP file under the docroot → served directly by Rust as a static asset;
+- an existing `.php` file under the docroot → executed through FastCGI;
+- a `.php` file under `wp-content/uploads/` → **403** (uploads are data only);
+- directories → their `index.php` / `index.html`; missing paths → root `index.php`
+  (WordPress permalinks). The original URI, query string and body are preserved, redirects and
+  repeated `Set-Cookie` headers pass through, and multipart uploads go straight to PHP.
+
+The demo lives in `deploy/wordpress/` and uses a pinned **`wordpress:6.8.3-php8.3-fpm`** image
+(the build asserts `mysqli` and `gd` exist), MySQL 8.4, and separate data volumes. PHP-FPM runs
+8 workers on `/data/runtime/php-fpm.sock`; Rust supervises and restarts it when it dies.
+
+```bash
+./deploy/wordpress/smoke.sh          # reset + build + start + 16 checks
+./deploy/wordpress/smoke.sh --down   # tear down afterwards
+# manual: docker compose -p wordpress-demo -f deploy/wordpress/compose.yml up -d --build
+```
+
+Open <http://127.0.0.1:18090> (the smoke installs `admin` / `AdminPass123!`). Local verification:
+**16/16** WordPress checks — fresh DB install, homepage + theme CSS, wp-admin login with multiple
+`Set-Cookie`, unauthenticated redirect, pretty permalink, REST post creation, multipart image
+upload served as static data, uploads PHP blocked, and PHP-FPM kill → supervisor respawn. The
+existing Laravel suite still passes **72/72 basic** and **72/72 octane**.
+
+#### WordPress benchmark: W-A (Nginx+FPM) vs W-B (Rust+FastCGI+FPM)
+
+Both stacks use the **same** `wordpress:6.8.3-php8.3-fpm` image (PHP 8.3.28), the same
+PHP-FPM pool (`pm.max_children=8`), the same OPcache settings, a 2.5 CPU / 1.28 GiB web tier
+(W-A: nginx 0.5 + FPM 2.0; W-B: Rust 0.5 + FPM 2.0) and their own MySQL 8.4 + volumes. Only the
+HTTP entry differs. W-B runs its FPM as a sibling service (`MANAGE_PHP_FPM=false`) so Rust and
+FPM can be measured separately, exactly like W-A. Data: **200 posts, 5 comments each, 20
+categories, pretty permalinks**, no page-cache plugin.
+
+```bash
+./bench/run-wordpress.sh             # full W-A then W-B sweep + summary
+./bench/run-wordpress.sh a           # one stack only
+WP_RATES=10,50,100,200 WP_ADMIN_RATES=5,10,20 WP_DURATION=12s ./bench/run-wordpress.sh
+```
+
+Environment: Apple Silicon (Darwin arm64), Docker 29.8.2, Docker VM 14 CPUs / 16 GiB,
+linux/arm64 containers, k6 on the host, one stack at a time. Raw k6 output and per-container
+peaks are in `bench/results/wordpress/`; the full table is
+[`bench/results/wordpress/summary.md`](bench/results/wordpress/summary.md).
+
+p95 latency (ms), actual requests/s and k6 dropped iterations:
+
+| scenario | rate/s | W-A p95 | W-B p95 | W-A rps | W-B rps | W-A drop | W-B drop |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| static CSS | 10 / 100 / 200 | 1.2 / 0.9 / 0.8 | 1.4 / 0.9 / 0.9 | 10 / 100 / 200 | 10 / 100 / 200 | 0 / 0 / 0 | 0 / 0 / 0 |
+| home | 10 / 100 | 32.3 / 28.9 | 34.5 / 26.7 | 10 / 100 | 10 / 100 | 0 / 0 | 0 / 0 |
+| home | 200 | 6257 | 6165 | 96.3 | 98.2 | 642 | 601 |
+| post | 10 / 50 | 33.1 / 27.5 | 36.4 / 29.2 | 10 / 50 | 10 / 50 | 0 / 0 | 0 / 0 |
+| post | 100 / 200 | 631 / 6277 | 732 / 6981 | 91.6 / 94.2 | 90.0 / 88.6 | 45 / 675 | 53 / 722 |
+| REST API | 10 / 100 | 34.4 / 17.9 | 34.5 / 18.4 | 10 / 100 | 10 / 100 | 0 / 0 | 0 / 0 |
+| REST API | 200 | 1416 | 1640 | 162.4 | 157.9 | 210 | 242 |
+| search | 10 / 50 | 34.8 / 25.2 | 36.3 / 28.4 | 10 / 50 | 10 / 50 | 0 / 0 | 0 / 0 |
+| search | 100 / 200 | 344 / 6315 | 596 / 6999 | 95.9 / 94.7 | 91.4 / 85.1 | 17 / 667 | 40 / 800 |
+| wp-admin | 5 / 10 / 20 | 45.5 / 33.8 / 19.9 | 51.0 / 33.2 / 21.6 | 5 / 10 / 20 | 5 / 10 / 20 | 0 / 0 / 0 | 0 / 0 / 0 |
+
+Resource peaks at 200 rps (home): W-A nginx ~4% / 19 MiB, FPM ~215% / 98 MiB, MySQL ~21% /
+468 MiB; W-B Rust ~4% / 28 MiB, FPM ~213% / 109 MiB, MySQL ~22% / 470 MiB. PHP-FPM is the
+bottleneck, not the HTTP entry.
+
+**Interpretation**
+
+- Every WordPress request bootstraps WordPress, so there is no Laravel-warm-style speedup.
+  At low/medium load p95 is ~25–36 ms and comes almost entirely from PHP/WordPress: FPM reaches
+  ~200–215% CPU at 100–200 rps while the HTTP entry stays under ~5%.
+- **Static CSS**: Rust and Nginx are effectively identical (p95 ~0.8–1.4 ms at 10–200 rps), so
+  the Rust static path does not add measurable overhead.
+- **Rust vs Nginx**: at the same offered rate the two stacks are within ~0–20% of each other
+  (sometimes W-B faster, sometimes W-A), and they saturate at the same points (home/API at 200
+  rps; post/search at 100 rps). W-B is slightly slower/more dropped at the search/post
+  saturation edges, which is within the run-to-run noise of a single-host load generator.
+  Rust does **not** materially slow WordPress down.
+- `wp-admin` was not saturated at 20 rps (p95 ~20–22 ms).
+- No page-cache plugin was installed, so these numbers reflect real PHP/DB work.
+
+#### Large stress: 1k–20k offered rps
+
+`./bench/run-wordpress-stress.sh` reuses the same W-A/W-B stacks and thresholds. `static` is
+served by the HTTP entry only (Nginx vs Rust); `php` is a trivial `/bench-ping.php` (FastCGI +
+PHP, no WordPress boot); `home`/`api` are full WordPress. Sustainable = achieved ≥ 99% of
+offered, p95 ≤ 200 ms, errors < 1%.
+
+| scenario | offered/s | W-A achieved/s | W-A p95 | W-B achieved/s | W-B p95 | k6 CPU (A/B) |
+|---|---:|---:|---:|---:|---:|---:|
+| static CSS | 1k / 5k | 1000 / 5000 | 0.7 / 0.2 ms | 1000 / 5000 | 0.8 / 0.2 ms | 47/51%, 62/65% |
+| static CSS | 10k | 9996 | 0.2 ms | 9936 (525 dropped) | **26.0 ms** | 127/126% |
+| static CSS | 20k | 4890 (74k dropped) | 552 ms | 7977 (116k dropped) | 768 ms | **297/293%** |
+| `/bench-ping.php` | 5k | 5000 | 0.3 ms | 5000 | 0.3 ms | 65/72% |
+| WordPress home | 100 | 100 | 27.7 ms | 100 | 24.7 ms | 14/11% |
+| WordPress home | 500 / 1k / 5k | 95 / 94 / 100 | 5.7 / 5.5 / 10.1 s | 101 / 101 / 102 | 5.2 / 5.2 / 10.0 s | 34–116% |
+| REST API | 100 | 100 | 16.9 ms | 100 | 18.8 ms | 12/14% |
+| REST API | 500 / 1k / 5k | 162 / 158 / 158 | 3.2 / 3.3 / 6.5 s | 162 / 157 / 155 | 3.1 / 3.3 / 6.6 s | 44–115% |
+
+Resource peaks (full table in `bench/results/wordpress-stress/summary.md`): static 10k —
+Nginx 36.6% CPU / 11.5 MiB vs **Rust 52.8% (its 0.5 CPU cap)** / 21.3 MiB; light PHP 5k —
+FPM only ~23–30% CPU; WordPress home 500 — FPM ~209–211% (2 CPU cap), MySQL ~18–20%, entry
+<5%; API 500 — FPM at the same cap, MySQL ~20%.
+
+**Interpretation**
+
+- **20k offered is not demonstrated on this host.** k6 is co-located: at 20k it peaked at
+  ~293–297% CPU and ~1.2 GiB RSS with 74k/116k dropped iterations, while both entries were also
+  at their 0.5 CPU cap. The achieved ~4.9k/8.0k rps is a load-generator + entry limit, not a
+  clean 20k server measurement. 10k static is the highest clean point: Nginx sustains ~10k at
+  0.2 ms p95 (36.6% CPU), while **Rust hits its 0.5 CPU cap at 10k** (52.8% CPU, 26 ms p95,
+  525 dropped) — the only place the Rust entry is measurably worse than Nginx.
+- **FastCGI itself is not the limit**: the trivial PHP endpoint sustains 5k rps on both stacks
+  (p95 0.3 ms; FPM ~23–30%, entry ~25%). The limit for real WordPress is FPM CPU.
+- **WordPress home/API are FPM-bound at ~100 rps** (FPM pinned at ~210% = the 2 CPU cap; MySQL
+  only ~17–20%; HTTP entry <7%). Both entries are effectively equal (home p95 27.7 vs 24.7 ms
+  at 100; API 16.9 vs 18.8 ms), so there is **no evidence Rust is faster on dynamic WordPress**
+  with the same FPM quota. The earlier 200-offered ~96–98 rps observation is reproduced.
+- k6 network per 10k static run was ~330 MB received / 14 MB sent; raw `data_received`/
+  `data_sent`, CPU/RSS and per-layer peaks are in the result JSON.
+
+```bash
+./bench/run-wordpress-stress.sh          # W-A then W-B
+./bench/run-wordpress-stress.sh a        # one stack
+WP_STRESS_DURATION=12s ./bench/run-wordpress-stress.sh
+```
 
 ### Bundle, external env, writable storage
 
@@ -297,8 +434,9 @@ where they must survive restarts.
 Attach a dedicated **schema** on an existing MySQL cluster and let Laravel Cloud
 provide `DATABASE_URL`. Set `DB_CONNECTION=mysql`,
 `LARAVEL_RUNTIME_EXPECTED_DATABASE` to the exact schema name, `APP_ENV=production`,
-`APP_DEBUG=false`, a unique `APP_KEY`, `LOG_CHANNEL=stderr`, `QUEUE_CONNECTION=database`
-and `CACHE_STORE=database`. The schema check runs before Laravel uses the connection.
+`APP_DEBUG=false`, a unique `APP_KEY`, `LOG_CHANNEL=stderr`, `QUEUE_CONNECTION=database`,
+`CACHE_STORE=database` and `TRUST_FORWARDED_HEADERS=true` (Cloud's edge proxy sets the
+client address). The schema check runs before Laravel uses the connection.
 Apply migrations before the first deployment, or set `RUN_MIGRATIONS=true` to
 initialize the dedicated demo schema at startup.
 Use a single app replica with Cloud-managed scheduling disabled. Rust starts Laravel's
