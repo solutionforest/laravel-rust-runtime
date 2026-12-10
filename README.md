@@ -1,20 +1,34 @@
-# Laravel + Rust supervisor PoC — Web + Queue + Schedule from one ZIP
+# Laravel + Rust Supervisor PoC — Web + Queue + Schedule from One ZIP
 
-**Status: proof of concept.** The demo runs Laravel Web, Queue and Schedule on
-Linux, and the embedded build has run on Laravel Cloud. Validate your application's
-dependencies and behavior before switching its deployment to this runtime.
+[![CI](https://github.com/solutionforest/laravel-rust-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/solutionforest/laravel-rust-runtime/actions/workflows/ci.yml)
+[![Live Cloud Demo](https://img.shields.io/badge/Live%20Demo-Laravel%20Cloud-FF2D20?logo=laravel&logoColor=white)](https://laravel-rust-runtime-demo-mcihos.laravel.cloud/)
+[![Status: Proof of Concept](https://img.shields.io/badge/Status-Proof%20of%20Concept-orange)](#highlights)
 
-| Workload | Verified behavior | When to use it |
+> [!IMPORTANT]
+> **Proof of Concept (PoC)** — This repository proves that a Rust supervisor can bundle and run a Laravel application (**Web + Queue + Schedule**) from a single `app.zip` and static PHP binary, plus optionally front PHP-FPM over FastCGI for WordPress. It is **not** a drop-in production runtime; validate your app's PHP extensions, public assets, and stateful code before deploying.
+
+> [!TIP]
+> **Live Cloud Demo:** [**https://laravel-rust-runtime-demo-mcihos.laravel.cloud/**](https://laravel-rust-runtime-demo-mcihos.laravel.cloud/) · [Supervisor `/healthz`](https://laravel-rust-runtime-demo-mcihos.laravel.cloud/healthz)
+> Running the single embedded Linux binary (Rust supervisor + static PHP 8.3.32 + bundled Laravel 12 demo) on Laravel Cloud with live Web, Queue, and Schedule execution.
+
+## Highlights
+
+- **Verified working end-to-end:** One command (`docker compose up --build`) or one embedded binary starts Laravel **Web + Queue + Schedule** from a single `app.zip` and external `.env`, with no Nginx, PHP-FPM, `supervisord`, or Linux `cron`.
+- **10–14× lower HTTP echo latency than PHP-FPM:** Warm PHP workers cut `/api/echo` p95 from **40.6 ms** (Nginx + PHP-FPM at 25 req/s) to **4.5 ms**, sustain **300 req/s at ~2.5 ms p95 with zero drops**, and lift queued image-resize throughput from **34 to 82 jobs/s** at 120 jobs/s offered.
+- **Recommend Laravel Octane for warm Web (`WEB_MODE=octane`):** Provides Laravel's official per-request sandbox container and cleanup listeners at effectively identical latency and RAM to `basic`. For production Laravel Web deployments, **FrankenPHP + Laravel Octane** remains the recommended option (lower web RAM: **143 MiB vs 502 MiB**, higher saturation throughput, and first-party support).
+- **Strong fit for Queue + Schedule supervision (`WEB_WORKERS=0`):** Supervises native `php artisan queue:work` (including dedicated `QUEUE_POOLS`) and `php artisan schedule:run` without Octane or changing your existing Web stack.
+- **WordPress works via FastCGI (`WEB_KIND=fastcgi`), with no speed edge over Nginx:** Passes **16/16** smoke checks on WordPress 6.8.3 + PHP-FPM, but matches Nginx at **~100 req/s** dynamic FPM saturation (and trails Nginx at 10k static req/s under a 0.5 CPU cap). Treat it as a single-supervisor ops experiment, not a WordPress speedup.
+- **All tests run on GitHub-hosted runners (`ubuntu-latest`):** Rust unit tests, worker-only (`WEB_WORKERS=0`) checks, the embedded Cloud binary build, 72/72 Laravel smoke + isolation checks (`basic` + `octane`), and 16/16 WordPress FastCGI checks run automatically in [GitHub Actions](https://github.com/solutionforest/laravel-rust-runtime/actions/workflows/ci.yml).
+
+## Workload summary
+
+| Workload | Verified behavior | Recommendation |
 | --- | --- | --- |
-| Laravel Web | Docker smoke tests passed 72/72 checks in both basic and Octane mode. The embedded Cloud demo served Laravel through the Rust bridge. | Use Octane for warm Laravel Web when the application supports it and ships the dependency. It provides Laravel's request lifecycle and cleanup hooks. |
-| Laravel Queue and Schedule | Native Artisan commands ran with Web disabled in a local static-PHP and SQLite test. The Docker demo also exercises Redis queues and per-queue worker counts. | Use the supervisor to package and manage background processes together. Octane is optional for Web and unnecessary for these Artisan commands. |
-| WordPress | The experimental FastCGI implementation in [PR #9](https://github.com/solutionforest/laravel-rust-runtime/pull/9) passed 16/16 Docker smoke checks. | Useful for supervising PHP-FPM from Rust. The benchmark found similar dynamic WordPress capacity to Nginx + PHP-FPM. |
+| **Laravel Web** | **Works.** 72/72 Docker smoke + isolation checks pass in both `basic` and `octane` modes; [live embedded Cloud demo](https://laravel-rust-runtime-demo-mcihos.laravel.cloud/) serves Laravel through the Rust bridge. | Use **Octane** (`WEB_MODE=octane`) for warm Web on compatible apps for Laravel's official request sandbox and cleanup hooks. For production Web, prefer **FrankenPHP + Laravel Octane**. |
+| **Laravel Queue & Schedule** | **Works.** Native `queue:work` (with per-queue `QUEUE_POOLS`) and wall-clock `schedule:run` verified in Docker and in headless `WEB_WORKERS=0` mode (`worker_only_test.py`). | Good fit when you want one lightweight binary replacing `supervisord` + `cron`. **No Octane required.** Keep Laravel Horizon if you rely on its dashboard or auto-balancing. |
+| **WordPress (FastCGI)** | **Works.** [`WEB_KIND=fastcgi`](#optional-fastcgi-mode-web_kindfastcgi--wordpress-demo) passes 16/16 Docker smoke checks (fresh install, wp-admin login, permalinks, REST API, uploads, FPM respawn). | Useful only as a single-supervisor deployment experiment. Benchmarks show **no performance advantage over Nginx + PHP-FPM**; use page caching/CDN or scale FPM for WordPress speed. |
 
-The demo keeps Laravel's `dispatch()`, job classes, retries, failed jobs and
-Schedule definitions. The build script targets `demo-app/`, and the demo bootstrap
-handles the external env file and storage path. The Web bridge serves `/assets/*`
-directly. Bundles for other applications need matching PHP extensions and
-verification of their public files and request handling.
+The demo keeps Laravel's native `dispatch()`, job classes, retries, `failed_jobs`, and `Schedule` definitions. Known PoC boundaries: `packaging/build-bundle.sh` targets `demo-app/`, the demo `bootstrap/app.php` reads `APP_ENV_FILE` / `APP_STORAGE_PATH`, and the Laravel Web bridge serves only `/assets/*` directly. Bundles for other apps need matching PHP extensions and verification of public files and request isolation.
 
 ## Measured performance
 
@@ -30,10 +44,10 @@ The FrankenPHP stack used a different PHP/GD build. Review the
 [benchmark method](#abc-benchmark-method-and-results) and queue backlog before
 comparing the completion rates.
 
-In the [WordPress FastCGI experiment](https://github.com/solutionforest/laravel-rust-runtime/pull/9),
-both HTTP frontends sustained about 100 requests/s for dynamic WordPress in the
+In the [WordPress FastCGI benchmark](#wordpress-benchmark-w-a-nginxfpm-vs-w-b-rustfastcgifpm),
+both HTTP frontends sustained about **100 requests/s** for dynamic WordPress in the
 tested configuration, with PHP-FPM CPU at its limit. At 10,000 offered static
-requests/s, p95 was 0.2 ms for Nginx and 26 ms for Rust under the same 0.5 CPU
+requests/s, p95 was **0.2 ms** for Nginx and **26 ms** for Rust under the same 0.5 CPU
 frontend limit. Page caching or FPM capacity is more relevant for WordPress
 throughput.
 
@@ -113,18 +127,24 @@ curl -s -X POST localhost:8080/api/jobs/fail  -H 'content-type: application/json
 curl -s -X POST localhost:8080/api/jobs/long  -H 'content-type: application/json' -d '{"seconds":8}'
 ```
 
-## Automated acceptance test
+## Automated tests and CI
+
+All test suites run automatically on **GitHub-hosted `ubuntu-latest` runners** in
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml):
+
+| CI job | Command | What it verifies |
+| --- | --- | --- |
+| **Rust unit + worker-only** | `cargo test --locked` · `python3 -m unittest worker_only_test.py -v` | 17 Rust supervisor unit tests (queue pools, forwarded-header trust, FastCGI routing/security, error sanitization) + headless `WEB_WORKERS=0` launch with/without `RUN_MIGRATIONS=true`. |
+| **Embedded Cloud build** | `bash packaging/build-cloud.sh` | Downloads verified static PHP 8.3.32 (`x86_64`), builds `dist/app.zip`, checks Composer platform reqs, and compiles the `--features embedded` release binary. |
+| **Laravel Docker smoke (`basic` + `octane`)** | `SMOKE_WEB_MODES=basic,octane ./smoke-test.sh --down` | 72/72 end-to-end checks per mode: HTML/assets/JSON IPC, retries, `failed_jobs`, long jobs, resize pipeline, minute heartbeats, A → B → guest isolation, uploads, `WEB_MAX_REQUESTS` recycling, `SIGKILL` respawn, and release cache reuse. |
+| **WordPress FastCGI Docker smoke** | `./deploy/wordpress/smoke.sh --down` | 16/16 checks: fresh DB install, homepage + static CSS, wp-admin login with multiple `Set-Cookie`, pretty permalinks, REST API post, multipart upload, uploads `.php` 403 block, and PHP-FPM crash respawn. |
+
+Run the Laravel Docker acceptance suite locally:
 
 ```bash
-./smoke-test.sh          # resets volumes, builds, starts, runs assertions, leaves stack up
-./smoke-test.sh --down   # same, then tears the stack down
+./smoke-test.sh                              # basic mode; leaves stack running on :8080
+SMOKE_WEB_MODES=basic,octane ./smoke-test.sh --down  # both modes, then tear down
 ```
-
-`smoke_test.py` covers HTML, assets, JSON, queues and retries, resize output and
-scheduled heartbeats. It also checks account A → account B → guest on one web
-worker, multipart uploads, recycling, queue-worker respawn and bundle reuse.
-The [recorded run](https://github.com/solutionforest/laravel-rust-runtime/pull/8)
-passed 72/72 checks per mode.
 
 ## How it works
 
@@ -422,6 +442,9 @@ APP_ENV_FILE=./demo.env HTTP_LISTEN=0.0.0.0:8080 \
 ```
 
 ## Laravel Cloud
+
+**Live deployment:** [**https://laravel-rust-runtime-demo-mcihos.laravel.cloud/**](https://laravel-rust-runtime-demo-mcihos.laravel.cloud/)
+([`/healthz`](https://laravel-rust-runtime-demo-mcihos.laravel.cloud/healthz))
 
 Build the Linux binary on x86_64 or ARM64 from the repository root with
 `bash packaging/build-cloud.sh`. It embeds the production Laravel ZIP and static PHP
