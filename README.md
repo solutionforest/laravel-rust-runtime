@@ -1,40 +1,41 @@
 # Laravel + Rust supervisor PoC — Web + Queue + Schedule from one ZIP
 
-A Linux proof of concept for a “drop and run” Laravel runtime:
+**Status: proof of concept.** The demo runs Laravel Web, Queue and Schedule on
+Linux, and the embedded build has run on Laravel Cloud. Validate your application's
+dependencies and behavior before switching its deployment to this runtime.
 
-- **One command** (`docker compose up --build`) starts **Web + Queue + Schedule**.
-- All three use **one Laravel bundle** (`app.zip`, including `vendor/` and front-end assets)
-  and **one external `.env`**.
-- **Web** is an HTTP request received by the Rust supervisor, forwarded over a Unix-domain
-  socket to a **warm PHP worker** that calls the Laravel HTTP kernel directly.
-- **Queue** is the native, persistent `php artisan queue:work redis` process managed by Rust.
-- **Schedule** is the native `php artisan schedule:run` invoked by a Rust wall-clock minute
-  ticker — no Linux cron.
+| Workload | Verified behavior | When to use it |
+| --- | --- | --- |
+| Laravel Web | Docker smoke tests passed 72/72 checks in both basic and Octane mode. The embedded Cloud demo served Laravel through the Rust bridge. | Use Octane for warm Laravel Web when the application supports it and ships the dependency. It provides Laravel's request lifecycle and cleanup hooks. |
+| Laravel Queue and Schedule | Native Artisan commands ran with Web disabled in a local static-PHP and SQLite test. The Docker demo also exercises Redis queues and per-queue worker counts. | Use the supervisor to package and manage background processes together. Octane is optional for Web and unnecessary for these Artisan commands. |
+| WordPress | The experimental FastCGI implementation in [PR #9](https://github.com/solutionforest/laravel-rust-runtime/pull/9) passed 16/16 Docker smoke checks. | Useful for supervising PHP-FPM from Rust. The benchmark found similar dynamic WordPress capacity to Nginx + PHP-FPM. |
 
-The Laravel application itself is untouched: it still uses `dispatch()`, ordinary Job
-classes, retries, `failed_jobs`, and ordinary `Schedule` definitions.
+The demo keeps Laravel's `dispatch()`, job classes, retries, failed jobs and
+Schedule definitions. The build script targets `demo-app/`, and the demo bootstrap
+handles the external env file and storage path. The Web bridge serves `/assets/*`
+directly. Bundles for other applications need matching PHP extensions and
+verification of their public files and request handling.
 
 ## Measured performance
 
-These k6 results compare Nginx + PHP-FPM with the Rust HTTP bridge and warm PHP.
-Both stacks used eight web workers, two native Laravel Redis queue workers, PHP
-8.3.32, and the same Laravel application and image fixtures. The load generator
-and Linux arm64 Compose stacks shared one Apple Silicon host.
+| Local Laravel workload | Nginx + PHP-FPM | Rust + warm PHP | FrankenPHP + Octane |
+| --- | ---: | ---: | ---: |
+| HTTP echo at 25 requests/s, p95 | 40.6 ms | 4.5 ms | 5.9 ms |
+| Resize at 60 jobs/s offered, completed jobs/s | 34.77 | 58.02 | 57.91 |
+| Resize at 120 jobs/s offered, completed jobs/s | 34.16 | 82.09 | 102.43 |
+| Resize at 120 jobs/s offered, peak web app memory (PHP-FPM for Nginx) | 213 MiB | 502 MiB | 143 MiB |
 
-| Workload | Nginx + PHP-FPM | Rust + warm PHP |
-| --- | ---: | ---: |
-| HTTP echo at 25 requests/s, p95 | 50.8 ms | 4.6 ms |
-| Resize at 20 jobs/s offered, completed jobs/s | 19.32 | 20.03 |
-| Resize at 20 jobs/s offered, server-side completion p95 | 37.0 ms | 35.0 ms |
-| Resize at 60 jobs/s offered, completed jobs/s | 34.79 | 58.69 |
-| Resize at 120 jobs/s offered, completed jobs/s | 34.24 | 73.07 |
+The three-way test used local Compose stacks and native Laravel Redis workers.
+The FrankenPHP stack used a different PHP/GD build. Review the
+[benchmark method](#abc-benchmark-method-and-results) and queue backlog before
+comparing the completion rates.
 
-At 120 resize jobs/s offered, k6 dropped 1,227 iterations against PHP-FPM and
-zero against Rust. Rust's queue ended the load window with 989 jobs pending and
-drained them in 12.27 s. Median resize compute time was 16 ms for both stacks at
-this load. Faster request acceptance increased completion throughput and exposed
-a queue bottleneck. Use the dropped iterations and backlog alongside completion
-latency when reading the [full results](bench/results/summary.md).
+In the [WordPress FastCGI experiment](https://github.com/solutionforest/laravel-rust-runtime/pull/9),
+both HTTP frontends sustained about 100 requests/s for dynamic WordPress in the
+tested configuration, with PHP-FPM CPU at its limit. At 10,000 offered static
+requests/s, p95 was 0.2 ms for Nginx and 26 ms for Rust under the same 0.5 CPU
+frontend limit. Page caching or FPM capacity is more relevant for WordPress
+throughput.
 
 ## Recorded target
 
@@ -62,7 +63,6 @@ containers). First build downloads Composer packages, Rust crates and the static
 binary, so it needs network access.
 
 ```bash
-cd laravel-rust-poc
 docker compose up --build
 # or: ./run.sh
 # port 8080 busy? APP_PORT=18080 docker compose up --build
@@ -74,7 +74,7 @@ What happens on boot (see `docker compose logs -f app`):
 
 1. Rust hashes `app.zip` (SHA-256), extracts it once to `/data/releases/<digest>/`, and
    reuses that directory on restart.
-2. Rust runs `artisan migrate --force` (retrying until MySQL is ready).
+2. The isolated demo explicitly sets `RUN_MIGRATIONS=true` so Rust can initialize MySQL.
 3. Rust starts the warm PHP **web** worker, the native **queue** worker, and the
    **schedule** ticker.
 4. Rust serves HTTP on `:8080`; `/api/status` only answers once the PHP web worker and
@@ -120,42 +120,11 @@ curl -s -X POST localhost:8080/api/jobs/long  -H 'content-type: application/json
 ./smoke-test.sh --down   # same, then tears the stack down
 ```
 
-`smoke_test.py` covers 58 assertions: HTML/asset/JSON echo through the Rust→PHP bridge,
-basic job, retry-then-succeed, `failed_jobs`, long-job non-blocking web, image resize
-(202 + job id, terminal status for every accepted job, download + real JPEG format +
-dimensions + aspect ratio), scheduled heartbeat increments, queue-worker respawn after
-`SIGKILL`, and bundle reuse after an app restart.
-
-Result from this workspace (final image): **58/58 checks passed**.
-
-```
-PASS  web: dashboard HTML body through PHP
-PASS  web: JSON body preserved through IPC
-PASS  queue: basic job processed and written to DB
-PASS  queue: retry job succeeded on attempt 3  [3]
-PASS  queue: failing job written to failed_jobs
-PASS  concurrency: web served during long job  [0.005s]
-PASS  schedule: minute ticker increments heartbeat  [2 -> 3]
-PASS  resilience: queue worker respawned after SIGKILL  [24 -> [150]]
-PASS  restart: cached bundle reused (no re-extraction)  [True]
-==== 58/58 checks passed ====
-```
-
-Representative supervisor log:
-
-```
-[supervisor] extracted release 70cd801ee15a to /data/releases/70cd8... (6338 files)
-[supervisor] release ready: digest=70cd801ee15a reused=false
-[supervisor] migrations completed
-[supervisor] web: started pid 23
-[supervisor] queue: started pid 24
-[supervisor] web: PHP web worker connected over unix socket
-[supervisor] schedule: tick completed
-[supervisor] queue: exited with signal: 9 (SIGKILL), restarting
-[supervisor] queue: started pid 150
-[supervisor] reusing cached release 70cd801ee15a ... (skipped extraction)
-[supervisor] release ready: digest=70cd801ee15a reused=true
-```
+`smoke_test.py` covers HTML, assets, JSON, queues and retries, resize output and
+scheduled heartbeats. It also checks account A → account B → guest on one web
+worker, multipart uploads, recycling, queue-worker respawn and bundle reuse.
+The [recorded run](https://github.com/solutionforest/laravel-rust-runtime/pull/8)
+passed 72/72 checks per mode.
 
 ## How it works
 
@@ -179,7 +148,7 @@ Representative supervisor log:
 - `ipc.rs`: 4-byte big-endian length + UTF-8 JSON; bodies are base64 so binary data
   survives. Frames are capped at 32 MiB.
 - `supervise.rs`: spawns each long-lived child and restarts it with bounded exponential
-  backoff; runs migrations before workers; installs SIGTERM/SIGINT handling that forwards
+  backoff; runs migrations before workers when enabled; installs SIGTERM/SIGINT handling that forwards
   to children (SIGTERM, then SIGKILL after a grace period).
 
 ### PHP web worker and warm-mode isolation (`bridge/web-worker.php`)
@@ -188,7 +157,7 @@ Boots Laravel once (`vendor/autoload.php` + `bootstrap/app.php` + `Kernel::boots
 then loops over the Unix socket. Each frame becomes a Symfony/Laravel `Request`, handled by
 `Illuminate\Contracts\Http\Kernel::handle()`, and the status/headers/body are framed back.
 
-Because the app is reused between requests, the worker behaves like a fresh request:
+The worker prepares a new request and resets selected Laravel state after handling it.
 
 - **Cookies** from the `Cookie` header go into `Request::create(..., $cookies, ...)`, so
   Laravel can decrypt the session cookie and restore the logged-in user.
@@ -219,11 +188,14 @@ Rust translates those headers into the CGI server variables above.
 `production`. `./smoke-test.sh` generates `.smoke.env` (`APP_ENV=local`), pins
 `WEB_WORKERS=1`, and runs the isolation checks through that single warm worker.
 
-### Optional Octane mode (`WEB_MODE`)
+### Octane for warm Laravel Web (`WEB_MODE`)
 
-`WEB_MODE=auto|basic|octane` (default `auto`). With `auto`, the worker uses
+Prefer Octane for warm Web on compatible Laravel applications because the worker
+uses Octane's request sandbox and cleanup listeners. `WEB_MODE=auto|basic|octane`
+defaults to `auto`. With `auto`, the worker uses
 **Laravel Octane** when `laravel/octane` is installed and falls back to the built-in
-basic reset otherwise. `basic` forces the PR 1 reset path; `octane` requires the package.
+basic reset otherwise. `basic` forces the built-in reset. To resolve to Octane,
+the deployment bundle must include the package.
 The supervisor passes the mode to the worker, logs it, and `/healthz` exposes both
 `web_mode` (configured) and `web_mode_resolved` (for example `octane v2.27.0`).
 
@@ -401,6 +373,33 @@ That preserves `dispatch()`, Job serialization, middleware, retries/backoff, `fa
 queue events, and the full `Schedule` definition. The Rust minute ticker simply invokes
 `schedule:run`; `withoutOverlapping()` and `onOneServer()` keep using Laravel's cache locks.
 
+## Run Queue and Schedule without Web
+
+Keep the existing Web deployment and use the supervisor to manage native Artisan
+workers and the minute ticker together. This simplifies deployment and restart
+handling. Queue throughput still depends on Laravel's workers, the queue backend
+and the jobs themselves.
+
+```bash
+APP_ZIP=./dist/app.zip PHP_BIN=/path/to/static/php STATE_DIR=./data \
+  APP_ENV_FILE=/path/to/app.env QUEUE_CONNECTION=redis \
+  WEB_WORKERS=0 QUEUE_POOLS=image=4,default=4,high=2 SCHEDULE_ENABLED=true \
+  ./target/release/laravel-runtime-supervisor
+```
+
+`WEB_WORKERS=0` disables PHP web workers, the web socket and HTTP, including
+`/healthz`. For a container deployment, omit the Web port mapping and disable any
+HTTP health probe. A worker-only ZIP can omit `bridge/web-worker.php` and still
+needs `artisan`, `bootstrap/app.php`, and `vendor/autoload.php`. The build helper
+below still packages the demo app. Supply a bundle built for the target app and
+match its PHP and extension requirements.
+
+Prepare the database separately. Set `RUN_MIGRATIONS=true` only for an intended
+startup migration, such as on a fresh demo database. For queue-only replicas set
+`SCHEDULE_ENABLED=false`. Enable scheduling on one replica, or use Laravel's
+shared-cache `onOneServer()` on tasks that should run once. Keep Horizon if the
+deployment relies on its dashboard or balancing.
+
 ## Native (non-Docker) build
 
 For a Linux host with PHP, Composer, zip, Rust and a static PHP build:
@@ -412,7 +411,7 @@ For a Linux host with PHP, Composer, zip, Rust and a static PHP build:
 # 2. Build the supervisor
 cargo build --locked --release
 
-# 3. Run (external env + state dir)
+# 3. Run with a prepared database (external env + state dir)
 APP_ZIP=./dist/app.zip PHP_BIN=/path/to/static/php STATE_DIR=./data \
 APP_ENV_FILE=./demo.env HTTP_LISTEN=0.0.0.0:8080 \
 ./target/release/laravel-runtime-supervisor
@@ -433,6 +432,8 @@ provide `DATABASE_URL`. Set `DB_CONNECTION=mysql`,
 `LARAVEL_RUNTIME_EXPECTED_DATABASE` to the exact schema name, `APP_ENV=production`,
 `APP_DEBUG=false`, a unique `APP_KEY`, `LOG_CHANNEL=stderr`, `QUEUE_CONNECTION=database`
 and `CACHE_STORE=database`. The schema check runs before Laravel uses the connection.
+Apply migrations before the first deployment, or set `RUN_MIGRATIONS=true` to
+initialize the dedicated demo schema at startup.
 Use a single app replica with Cloud-managed scheduling disabled. Rust starts Laravel's
 workers and scheduler. Run `BASE=https://<app-domain> python3 cloud_smoke_test.py`
 to verify HTTP, a queued image resize, and a minute-by-minute schedule heartbeat.
@@ -466,7 +467,7 @@ curl -s localhost:8080/api/jobs/<job_id>
 curl -s -o thumb.jpg localhost:8080/api/jobs/<job_id>/thumbnail && file thumb.jpg
 ```
 
-## A/B/C benchmark: Nginx+PHP-FPM vs Rust+warm PHP vs FrankenPHP+Octane
+## A/B/C benchmark method and results
 
 Three isolated Compose stacks run **one at a time** on the same host, each with its own MySQL,
 Redis, network and volumes:
@@ -503,50 +504,18 @@ Apple Silicon (Darwin arm64), Docker 29.8.2, Docker VM 14 CPUs / 16 GiB, linux/a
 containers, k6 on the same host. Raw outputs: `bench/results/`; generated table:
 [`bench/results/summary.md`](bench/results/summary.md).
 
-Headline (p50/p95/p99 ms):
-
-| Workload | A: Nginx+FPM | B: Rust+warm PHP | C: FrankenPHP+Octane |
-|---|---|---|---|
-| `/api/echo` 25/s | 38.0/40.6/43.5 | 3.6/4.5/6.9 | 4.7/5.9/8.0 |
-| `/api/echo` 100/s | 4371/6050/6114 (drop 728) | 2.8/4.0/11.4 | 3.2/4.8/15.6 |
-| `/api/echo` 300/s | 12911/18708/18884 (drop 3381) | 1.1/2.5/17.4 | 1.2/2.6/17.8 |
-| resize dispatch 4/s | 69.2/77.0/79.4 | 16.1/22.3/40.7 | 17.6/21.0/30.5 |
-| resize dispatch 120/s | 9691/13795/13856 (drop 1228) | 4.2/16.5/66.9 | 4.1/10.6/58.6 |
-
-| resize rate | A done/s | B done/s | C done/s | A e2e p95 | B e2e p95 | C e2e p95 | B/C backlog@end |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 4/s | 4.04 | 4.04 | 4.04 | 39 ms | 69 ms | 60 ms | 0 / 0 |
-| 20/s | 19.24 | 19.75 | 20.03 | 38 ms | 28 ms | 24 ms | 0 / 0 |
-| 60/s | 34.77 | 58.02 | 57.91 | 140 ms | 81 ms | 25 ms | 0 / 0 |
-| 120/s | 34.16 (drop 1228) | 82.09 | 102.43 | 142 ms | 8798 ms | 3229 ms | 747 / 320 |
-
-- **HTTP**: B and C both avoid per-request Laravel bootstrap, cutting echo latency ~10–14×
-  and staying at ~2–3 ms p50 at 300/s with zero drops. A saturates at its 2 CPU cap and drops
-  most requests from ~100/s upward.
-- **Completion**: B and C both lift resize throughput over A. At 60/s offered they cap around
-  58 jobs/s each. At 120/s, C completes 102.4 jobs/s vs B 82.1 vs A 34.2 (A dropped ~half the
-  offered jobs, so its e2e p95 is not comparable without the dropped/backlog columns).
-- **Resize time**: C's queue workers average ~12–13 ms vs ~16 ms for B, so part of C's job-rate
-  edge is the FrankenPHP PHP 8.3.37 (ZTS, OPcache, system GD) vs static 8.3.32 build — not only
-  Octane's execution mode.
-- **CPU/RAM at 120 /s resize**: A php-fpm ≤233% CPU / 213 MiB (2 CPU cap); B app 21% / 502 MiB,
-  queue workers ~81% / 79 MiB; C frankenphp 29% / 143 MiB, queue workers ~80% / 49 MiB. Both
-  warm designs use far less CPU than FPM; C uses notably less web RAM than B.
-
-Interpretation: for this resize workload both warm designs clearly beat PHP-FPM on web latency
-and throughput. FrankenPHP+Octane has the edge at saturation (≈25% more completed jobs/s and
-lower e2e p95) with much lower web RAM, but its PHP/GD build differs from the Rust stack, so
-treat the absolute job gain as "C's stack" rather than purely "better IPC". Stack B remains
-on par up to ~60 jobs/s and provides the Rust-controlled packaging/queue/schedule model.
+Both warm Web stacks had zero dropped iterations in the 300 requests/s echo
+test. At 120 resize requests/s offered, k6 dropped 1,228 iterations against A.
+At the end of that window, B had 747 jobs pending and C had 320. The
+server-side completion percentiles cover jobs received by the application.
+Use the dropped iterations and backlog when interpreting the percentiles.
 
 ## Scope and next steps
 
-- Web requests are served by a pool of `WEB_WORKERS` warm PHP workers (default 1; the A/B
-  benchmark uses 8). Queue workers are separate processes (`QUEUE_WORKERS`), so long jobs
-  never block web.
+- Web and queue workers run in separate processes. `WEB_WORKERS` defaults to one.
+  The Laravel benchmark uses eight.
 - Queue consumption uses native `queue:work`; the requirement’s “Rust reserves Redis jobs
   directly” is intentionally left as the next step. The IPC/worker-adapter seam and the
   native control path are in place to compare against.
-- `app.zip` is an external bundle (hot-swappable by changing the ZIP and restarting); the
-  content-addressed release directory and generation-ready layout support zero-downtime
-  updates in a later iteration.
+- Change the external `app.zip` and restart to load a new release. Live bundle
+  reload and zero-downtime switching remain future work.

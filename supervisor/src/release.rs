@@ -142,12 +142,7 @@ pub fn ensure_release(releases_dir: &Path, zip_path: &Path) -> Result<ReleaseInf
         }
     }
 
-    for required in [
-        "artisan",
-        "bootstrap/app.php",
-        "vendor/autoload.php",
-        "bridge/web-worker.php",
-    ] {
+    for required in ["artisan", "bootstrap/app.php", "vendor/autoload.php"] {
         if !staging.join(required).is_file() {
             let _ = fs::remove_dir_all(&staging);
             bail!("bundle is missing required file: {required}");
