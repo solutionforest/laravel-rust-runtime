@@ -1,0 +1,276 @@
+{
+  "basic": {
+    "100": {
+      "mode": "basic",
+      "rate": 100.0,
+      "duration": "15s",
+      "resolved_mode": "basic",
+      "k6": {
+        "http_req_duration": {
+          "p50": 3.314,
+          "p95": 4.666,
+          "p99": 16.827,
+          "avg": 3.4449020652898077,
+          "count": null
+        },
+        "http_reqs": {
+          "count": 1501,
+          "rate": 100.05388645023743
+        },
+        "http_req_failed_rate": 0,
+        "dropped_iterations": 0,
+        "iterations": 1501,
+        "resize_accepted": null,
+        "resize_rejected": null,
+        "resize_dispatch_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "avg": null,
+          "count": null
+        }
+      },
+      "resources": {
+        "web-modes-app-1": {
+          "max_cpu_percent": 33.8,
+          "max_mem_mib": 539.5
+        },
+        "web-modes-redis-1": {
+          "max_cpu_percent": 3.0,
+          "max_mem_mib": 7.2
+        },
+        "web-modes-mysql-1": {
+          "max_cpu_percent": 4.4,
+          "max_mem_mib": 455.2
+        }
+      }
+    },
+    "25": {
+      "mode": "basic",
+      "rate": 25.0,
+      "duration": "15s",
+      "resolved_mode": "basic",
+      "k6": {
+        "http_req_duration": {
+          "p50": 3.878,
+          "p95": 4.8172,
+          "p99": 8.268379999999997,
+          "avg": 3.63428,
+          "count": null
+        },
+        "http_reqs": {
+          "count": 375,
+          "rate": 24.999551674706634
+        },
+        "http_req_failed_rate": 0,
+        "dropped_iterations": 0,
+        "iterations": 375,
+        "resize_accepted": null,
+        "resize_rejected": null,
+        "resize_dispatch_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "avg": null,
+          "count": null
+        }
+      },
+      "resources": {
+        "web-modes-app-1": {
+          "max_cpu_percent": 41.4,
+          "max_mem_mib": 533.7
+        },
+        "web-modes-redis-1": {
+          "max_cpu_percent": 1.0,
+          "max_mem_mib": 6.4
+        },
+        "web-modes-mysql-1": {
+          "max_cpu_percent": 4.9,
+          "max_mem_mib": 454.6
+        }
+      }
+    },
+    "300": {
+      "mode": "basic",
+      "rate": 300.0,
+      "duration": "15s",
+      "resolved_mode": "basic",
+      "k6": {
+        "http_req_duration": {
+          "p50": 1.259,
+          "p95": 2.637,
+          "p99": 18.669,
+          "avg": 1.8500102199511188,
+          "count": null
+        },
+        "http_reqs": {
+          "count": 4501,
+          "rate": 300.03262296504755
+        },
+        "http_req_failed_rate": 0,
+        "dropped_iterations": 0,
+        "iterations": 4501,
+        "resize_accepted": null,
+        "resize_rejected": null,
+        "resize_dispatch_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "avg": null,
+          "count": null
+        }
+      },
+      "resources": {
+        "web-modes-app-1": {
+          "max_cpu_percent": 44.2,
+          "max_mem_mib": 547.6
+        },
+        "web-modes-redis-1": {
+          "max_cpu_percent": 2.1,
+          "max_mem_mib": 7.1
+        },
+        "web-modes-mysql-1": {
+          "max_cpu_percent": 5.2,
+          "max_mem_mib": 456.2
+        }
+      }
+    }
+  },
+  "octane": {
+    "100": {
+      "mode": "octane",
+      "rate": 100.0,
+      "duration": "15s",
+      "resolved_mode": "octane v2.27.0",
+      "k6": {
+        "http_req_duration": {
+          "p50": 3.811,
+          "p95": 5.305,
+          "p99": 12.775,
+          "avg": 3.76227448367755,
+          "count": null
+        },
+        "http_reqs": {
+          "count": 1501,
+          "rate": 100.04320986872611
+        },
+        "http_req_failed_rate": 0,
+        "dropped_iterations": 0,
+        "iterations": 1501,
+        "resize_accepted": null,
+        "resize_rejected": null,
+        "resize_dispatch_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "avg": null,
+          "count": null
+        }
+      },
+      "resources": {
+        "web-modes-app-1": {
+          "max_cpu_percent": 39.7,
+          "max_mem_mib": 543.5
+        },
+        "web-modes-redis-1": {
+          "max_cpu_percent": 2.9,
+          "max_mem_mib": 6.6
+        },
+        "web-modes-mysql-1": {
+          "max_cpu_percent": 4.0,
+          "max_mem_mib": 454.7
+        }
+      }
+    },
+    "25": {
+      "mode": "octane",
+      "rate": 25.0,
+      "duration": "15s",
+      "resolved_mode": "octane v2.27.0",
+      "k6": {
+        "http_req_duration": {
+          "p50": 4.471500000000001,
+          "p95": 6.074,
+          "p99": 9.828499999999998,
+          "avg": 4.494053191489367,
+          "count": null
+        },
+        "http_reqs": {
+          "count": 376,
+          "rate": 25.058193656118412
+        },
+        "http_req_failed_rate": 0,
+        "dropped_iterations": 0,
+        "iterations": 376,
+        "resize_accepted": null,
+        "resize_rejected": null,
+        "resize_dispatch_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "avg": null,
+          "count": null
+        }
+      },
+      "resources": {
+        "web-modes-app-1": {
+          "max_cpu_percent": 13.4,
+          "max_mem_mib": 541.0
+        },
+        "web-modes-redis-1": {
+          "max_cpu_percent": 3.5,
+          "max_mem_mib": 6.6
+        },
+        "web-modes-mysql-1": {
+          "max_cpu_percent": 4.6,
+          "max_mem_mib": 454.4
+        }
+      }
+    },
+    "300": {
+      "mode": "octane",
+      "rate": 300.0,
+      "duration": "15s",
+      "resolved_mode": "octane v2.27.0",
+      "k6": {
+        "http_req_duration": {
+          "p50": 1.439,
+          "p95": 2.66805,
+          "p99": 18.62949,
+          "avg": 1.8910004444444466,
+          "count": null
+        },
+        "http_reqs": {
+          "count": 4500,
+          "rate": 299.9898203454296
+        },
+        "http_req_failed_rate": 0,
+        "dropped_iterations": 0,
+        "iterations": 4500,
+        "resize_accepted": null,
+        "resize_rejected": null,
+        "resize_dispatch_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "avg": null,
+          "count": null
+        }
+      },
+      "resources": {
+        "web-modes-app-1": {
+          "max_cpu_percent": 53.8,
+          "max_mem_mib": 556.8
+        },
+        "web-modes-redis-1": {
+          "max_cpu_percent": 1.7,
+          "max_mem_mib": 6.8
+        },
+        "web-modes-mysql-1": {
+          "max_cpu_percent": 2.9,
+          "max_mem_mib": 455.2
+        }
+      }
+    }
+  }
+}

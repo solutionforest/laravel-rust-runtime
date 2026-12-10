@@ -1,0 +1,45 @@
+{
+  "mode": "octane",
+  "rate": 25.0,
+  "duration": "15s",
+  "resolved_mode": "octane v2.27.0",
+  "k6": {
+    "http_req_duration": {
+      "p50": 4.471500000000001,
+      "p95": 6.074,
+      "p99": 9.828499999999998,
+      "avg": 4.494053191489367,
+      "count": null
+    },
+    "http_reqs": {
+      "count": 376,
+      "rate": 25.058193656118412
+    },
+    "http_req_failed_rate": 0,
+    "dropped_iterations": 0,
+    "iterations": 376,
+    "resize_accepted": null,
+    "resize_rejected": null,
+    "resize_dispatch_ms": {
+      "p50": null,
+      "p95": null,
+      "p99": null,
+      "avg": null,
+      "count": null
+    }
+  },
+  "resources": {
+    "web-modes-app-1": {
+      "max_cpu_percent": 13.4,
+      "max_mem_mib": 541.0
+    },
+    "web-modes-redis-1": {
+      "max_cpu_percent": 3.5,
+      "max_mem_mib": 6.6
+    },
+    "web-modes-mysql-1": {
+      "max_cpu_percent": 4.6,
+      "max_mem_mib": 454.4
+    }
+  }
+}

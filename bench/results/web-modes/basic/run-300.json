@@ -1,0 +1,45 @@
+{
+  "mode": "basic",
+  "rate": 300.0,
+  "duration": "15s",
+  "resolved_mode": "basic",
+  "k6": {
+    "http_req_duration": {
+      "p50": 1.259,
+      "p95": 2.637,
+      "p99": 18.669,
+      "avg": 1.8500102199511188,
+      "count": null
+    },
+    "http_reqs": {
+      "count": 4501,
+      "rate": 300.03262296504755
+    },
+    "http_req_failed_rate": 0,
+    "dropped_iterations": 0,
+    "iterations": 4501,
+    "resize_accepted": null,
+    "resize_rejected": null,
+    "resize_dispatch_ms": {
+      "p50": null,
+      "p95": null,
+      "p99": null,
+      "avg": null,
+      "count": null
+    }
+  },
+  "resources": {
+    "web-modes-app-1": {
+      "max_cpu_percent": 44.2,
+      "max_mem_mib": 547.6
+    },
+    "web-modes-redis-1": {
+      "max_cpu_percent": 2.1,
+      "max_mem_mib": 7.1
+    },
+    "web-modes-mysql-1": {
+      "max_cpu_percent": 5.2,
+      "max_mem_mib": 456.2
+    }
+  }
+}

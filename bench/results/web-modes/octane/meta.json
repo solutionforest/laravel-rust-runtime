@@ -1,0 +1,12 @@
+{
+  "mode": "octane",
+  "base_url": "http://127.0.0.1:18084",
+  "configured_mode": "octane",
+  "resolved_mode": "octane v2.27.0",
+  "rates": [
+    25.0,
+    100.0,
+    300.0
+  ],
+  "duration": "15s"
+}
