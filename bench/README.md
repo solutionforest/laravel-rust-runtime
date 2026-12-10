@@ -68,3 +68,19 @@ It builds the smoke image with Octane dev dependencies (`INSTALL_OCTANE_DEV=true
 same 8-worker app in `WEB_MODE=basic` and `WEB_MODE=octane`, and writes
 `bench/results/web-modes/summary.md` with p95, dropped iterations, CPU and RAM. The production
 image is unchanged and still excludes Octane.
+
+## WordPress W-A vs W-B
+
+```bash
+./bench/run-wordpress.sh            # W-A (Nginx+FPM), then W-B (Rust+FastCGI+FPM)
+./bench/run-wordpress.sh a          # one stack
+WP_RATES=10,50,100,200 WP_DURATION=12s ./bench/run-wordpress.sh
+```
+
+Both stacks use `wordpress:6.8.3-php8.3-fpm`, identical FPM/OPcache settings, 8 workers, a
+2.5 CPU / 1.28 GiB web tier and isolated MySQL 8.4 + volumes. W-B externalises FPM
+(`MANAGE_PHP_FPM=false`) so Rust and FPM are measured as separate containers, matching W-A's
+nginx/FPM split. The runner installs WordPress and seeds 200 posts, 5 comments each and 20
+categories with wp-cli, then runs the six k6 scenarios at 10/50/100/200 rps (admin 5/10/20).
+Outputs: `bench/results/wordpress/<stack>/<scenario>/run-*.json`,
+`env.txt`, raw k6 logs, and `bench/results/wordpress/summary.md`.

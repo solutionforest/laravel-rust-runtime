@@ -1,0 +1,54 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /Users/alan/multica_workspaces_desktop-api.multica.ai/ah-lam-f29a-58574e2856a9/ahl-718-672cb71ca566/workdir/laravel-rust-poc/bench/k6/wordpress.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 600 max VUs, 42s max duration (incl. graceful stop):
+              * static: 200.00 iterations/s for 12s (maxVUs: 40-600, gracefulStop: 30s)
+
+
+running (01.0s), 001/040 VUs, 199 complete and 0 interrupted iterations
+static   [   8% ] 001/040 VUs  01.0s/12s  200.00 iters/s
+
+running (02.0s), 001/040 VUs, 399 complete and 0 interrupted iterations
+static   [  17% ] 001/040 VUs  02.0s/12s  200.00 iters/s
+
+running (03.0s), 001/040 VUs, 599 complete and 0 interrupted iterations
+static   [  25% ] 001/040 VUs  03.0s/12s  200.00 iters/s
+
+running (04.0s), 001/040 VUs, 799 complete and 0 interrupted iterations
+static   [  33% ] 001/040 VUs  04.0s/12s  200.00 iters/s
+
+running (05.0s), 001/040 VUs, 999 complete and 0 interrupted iterations
+static   [  42% ] 001/040 VUs  05.0s/12s  200.00 iters/s
+
+running (06.0s), 001/040 VUs, 1199 complete and 0 interrupted iterations
+static   [  50% ] 001/040 VUs  06.0s/12s  200.00 iters/s
+
+running (07.0s), 001/040 VUs, 1399 complete and 0 interrupted iterations
+static   [  58% ] 001/040 VUs  07.0s/12s  200.00 iters/s
+
+running (08.0s), 001/040 VUs, 1599 complete and 0 interrupted iterations
+static   [  67% ] 001/040 VUs  08.0s/12s  200.00 iters/s
+
+running (09.0s), 001/040 VUs, 1799 complete and 0 interrupted iterations
+static   [  75% ] 001/040 VUs  09.0s/12s  200.00 iters/s
+
+running (10.0s), 001/040 VUs, 1999 complete and 0 interrupted iterations
+static   [  83% ] 001/040 VUs  10.0s/12s  200.00 iters/s
+
+running (11.0s), 000/040 VUs, 2199 complete and 0 interrupted iterations
+static   [  92% ] 000/040 VUs  11.0s/12s  200.00 iters/s
+
+running (12.0s), 001/040 VUs, 2399 complete and 0 interrupted iterations
+static   [ 100% ] 001/040 VUs  12.0s/12s  200.00 iters/s
+
+running (12.0s), 000/040 VUs, 2400 complete and 0 interrupted iterations
+static ✓ [ 100% ] 000/040 VUs  12s  200.00 iters/s

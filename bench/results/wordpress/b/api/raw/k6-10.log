@@ -1,0 +1,54 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /Users/alan/multica_workspaces_desktop-api.multica.ai/ah-lam-f29a-58574e2856a9/ahl-718-672cb71ca566/workdir/laravel-rust-poc/bench/k6/wordpress.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 60 max VUs, 42s max duration (incl. graceful stop):
+              * api: 10.00 iterations/s for 12s (maxVUs: 10-60, gracefulStop: 30s)
+
+
+running (01.0s), 00/10 VUs, 10 complete and 0 interrupted iterations
+api    [   8% ] 00/10 VUs  01.0s/12s  10.00 iters/s
+
+running (02.0s), 00/10 VUs, 20 complete and 0 interrupted iterations
+api    [  17% ] 00/10 VUs  02.0s/12s  10.00 iters/s
+
+running (03.0s), 01/10 VUs, 30 complete and 0 interrupted iterations
+api    [  25% ] 01/10 VUs  03.0s/12s  10.00 iters/s
+
+running (04.0s), 00/10 VUs, 40 complete and 0 interrupted iterations
+api    [  33% ] 00/10 VUs  04.0s/12s  10.00 iters/s
+
+running (05.0s), 00/10 VUs, 50 complete and 0 interrupted iterations
+api    [  42% ] 00/10 VUs  05.0s/12s  10.00 iters/s
+
+running (06.0s), 01/10 VUs, 60 complete and 0 interrupted iterations
+api    [  50% ] 01/10 VUs  06.0s/12s  10.00 iters/s
+
+running (07.0s), 01/10 VUs, 70 complete and 0 interrupted iterations
+api    [  58% ] 01/10 VUs  07.0s/12s  10.00 iters/s
+
+running (08.0s), 00/10 VUs, 80 complete and 0 interrupted iterations
+api    [  67% ] 00/10 VUs  08.0s/12s  10.00 iters/s
+
+running (09.0s), 00/10 VUs, 90 complete and 0 interrupted iterations
+api    [  75% ] 00/10 VUs  09.0s/12s  10.00 iters/s
+
+running (10.0s), 01/10 VUs, 100 complete and 0 interrupted iterations
+api    [  83% ] 01/10 VUs  10.0s/12s  10.00 iters/s
+
+running (11.0s), 00/10 VUs, 110 complete and 0 interrupted iterations
+api    [  92% ] 00/10 VUs  11.0s/12s  10.00 iters/s
+
+running (12.0s), 00/10 VUs, 120 complete and 0 interrupted iterations
+api    [ 100% ] 00/10 VUs  12.0s/12s  10.00 iters/s
+
+running (12.0s), 00/10 VUs, 121 complete and 0 interrupted iterations
+api  ✓ [ 100% ] 00/10 VUs  12s  10.00 iters/s

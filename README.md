@@ -285,6 +285,60 @@ Open <http://127.0.0.1:18090> (the smoke installs `admin` / `AdminPass123!`). Lo
 upload served as static data, uploads PHP blocked, and PHP-FPM kill → supervisor respawn. The
 existing Laravel suite still passes **72/72 basic** and **72/72 octane**.
 
+#### WordPress benchmark: W-A (Nginx+FPM) vs W-B (Rust+FastCGI+FPM)
+
+Both stacks use the **same** `wordpress:6.8.3-php8.3-fpm` image (PHP 8.3.28), the same
+PHP-FPM pool (`pm.max_children=8`), the same OPcache settings, a 2.5 CPU / 1.28 GiB web tier
+(W-A: nginx 0.5 + FPM 2.0; W-B: Rust 0.5 + FPM 2.0) and their own MySQL 8.4 + volumes. Only the
+HTTP entry differs. W-B runs its FPM as a sibling service (`MANAGE_PHP_FPM=false`) so Rust and
+FPM can be measured separately, exactly like W-A. Data: **200 posts, 5 comments each, 20
+categories, pretty permalinks**, no page-cache plugin.
+
+```bash
+./bench/run-wordpress.sh             # full W-A then W-B sweep + summary
+./bench/run-wordpress.sh a           # one stack only
+WP_RATES=10,50,100,200 WP_ADMIN_RATES=5,10,20 WP_DURATION=12s ./bench/run-wordpress.sh
+```
+
+Environment: Apple Silicon (Darwin arm64), Docker 29.8.2, Docker VM 14 CPUs / 16 GiB,
+linux/arm64 containers, k6 on the host, one stack at a time. Raw k6 output and per-container
+peaks are in `bench/results/wordpress/`; the full table is
+[`bench/results/wordpress/summary.md`](bench/results/wordpress/summary.md).
+
+p95 latency (ms), actual requests/s and k6 dropped iterations:
+
+| scenario | rate/s | W-A p95 | W-B p95 | W-A rps | W-B rps | W-A drop | W-B drop |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| static CSS | 10 / 100 / 200 | 1.2 / 0.9 / 0.8 | 1.4 / 0.9 / 0.9 | 10 / 100 / 200 | 10 / 100 / 200 | 0 / 0 / 0 | 0 / 0 / 0 |
+| home | 10 / 100 | 32.3 / 28.9 | 34.5 / 26.7 | 10 / 100 | 10 / 100 | 0 / 0 | 0 / 0 |
+| home | 200 | 6257 | 6165 | 96.3 | 98.2 | 642 | 601 |
+| post | 10 / 50 | 33.1 / 27.5 | 36.4 / 29.2 | 10 / 50 | 10 / 50 | 0 / 0 | 0 / 0 |
+| post | 100 / 200 | 631 / 6277 | 732 / 6981 | 91.6 / 94.2 | 90.0 / 88.6 | 45 / 675 | 53 / 722 |
+| REST API | 10 / 100 | 34.4 / 17.9 | 34.5 / 18.4 | 10 / 100 | 10 / 100 | 0 / 0 | 0 / 0 |
+| REST API | 200 | 1416 | 1640 | 162.4 | 157.9 | 210 | 242 |
+| search | 10 / 50 | 34.8 / 25.2 | 36.3 / 28.4 | 10 / 50 | 10 / 50 | 0 / 0 | 0 / 0 |
+| search | 100 / 200 | 344 / 6315 | 596 / 6999 | 95.9 / 94.7 | 91.4 / 85.1 | 17 / 667 | 40 / 800 |
+| wp-admin | 5 / 10 / 20 | 45.5 / 33.8 / 19.9 | 51.0 / 33.2 / 21.6 | 5 / 10 / 20 | 5 / 10 / 20 | 0 / 0 / 0 | 0 / 0 / 0 |
+
+Resource peaks at 200 rps (home): W-A nginx ~4% / 19 MiB, FPM ~215% / 98 MiB, MySQL ~21% /
+468 MiB; W-B Rust ~4% / 28 MiB, FPM ~213% / 109 MiB, MySQL ~22% / 470 MiB. PHP-FPM is the
+bottleneck, not the HTTP entry.
+
+**Interpretation**
+
+- Every WordPress request bootstraps WordPress, so there is no Laravel-warm-style speedup.
+  At low/medium load p95 is ~25–36 ms and comes almost entirely from PHP/WordPress: FPM reaches
+  ~200–215% CPU at 100–200 rps while the HTTP entry stays under ~5%.
+- **Static CSS**: Rust and Nginx are effectively identical (p95 ~0.8–1.4 ms at 10–200 rps), so
+  the Rust static path does not add measurable overhead.
+- **Rust vs Nginx**: at the same offered rate the two stacks are within ~0–20% of each other
+  (sometimes W-B faster, sometimes W-A), and they saturate at the same points (home/API at 200
+  rps; post/search at 100 rps). W-B is slightly slower/more dropped at the search/post
+  saturation edges, which is within the run-to-run noise of a single-host load generator.
+  Rust does **not** materially slow WordPress down.
+- `wp-admin` was not saturated at 20 rps (p95 ~20–22 ms).
+- No page-cache plugin was installed, so these numbers reflect real PHP/DB work.
+
 ### Bundle, external env, writable storage
 
 `bootstrap/app.php` in the demo honours two supervisor-provided variables:

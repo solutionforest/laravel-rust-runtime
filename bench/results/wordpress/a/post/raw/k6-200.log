@@ -1,0 +1,73 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /Users/alan/multica_workspaces_desktop-api.multica.ai/ah-lam-f29a-58574e2856a9/ahl-718-672cb71ca566/workdir/laravel-rust-poc/bench/k6/wordpress.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 600 max VUs, 42s max duration (incl. graceful stop):
+              * post: 200.00 iterations/s for 12s (maxVUs: 40-600, gracefulStop: 30s)
+
+
+running (01.0s), 073/074 VUs, 92 complete and 0 interrupted iterations
+post   [   8% ] 073/074 VUs  01.0s/12s  200.00 iters/s
+
+running (02.0s), 125/127 VUs, 186 complete and 0 interrupted iterations
+post   [  17% ] 125/127 VUs  02.0s/12s  200.00 iters/s
+
+running (03.0s), 179/180 VUs, 279 complete and 0 interrupted iterations
+post   [  25% ] 179/180 VUs  03.0s/12s  200.00 iters/s
+
+running (04.0s), 231/231 VUs, 374 complete and 0 interrupted iterations
+post   [  33% ] 231/231 VUs  04.0s/12s  200.00 iters/s
+
+running (05.0s), 283/284 VUs, 469 complete and 0 interrupted iterations
+post   [  42% ] 283/284 VUs  05.0s/12s  200.00 iters/s
+
+running (06.0s), 333/337 VUs, 566 complete and 0 interrupted iterations
+post   [  50% ] 333/337 VUs  06.0s/12s  200.00 iters/s
+
+running (07.0s), 387/390 VUs, 659 complete and 0 interrupted iterations
+post   [  58% ] 387/390 VUs  07.0s/12s  200.00 iters/s
+
+running (08.0s), 442/442 VUs, 752 complete and 0 interrupted iterations
+post   [  67% ] 442/442 VUs  08.0s/12s  200.00 iters/s
+
+running (09.0s), 494/497 VUs, 845 complete and 0 interrupted iterations
+post   [  75% ] 494/497 VUs  09.0s/12s  200.00 iters/s
+
+running (10.0s), 550/550 VUs, 936 complete and 0 interrupted iterations
+post   [  83% ] 550/550 VUs  10.0s/12s  200.00 iters/s
+time="2026-12-10T17:33:56+08:00" level=warning msg="Insufficient VUs, reached 600 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=post
+
+running (11.0s), 599/600 VUs, 1030 complete and 0 interrupted iterations
+post   [  92% ] 599/600 VUs  11.0s/12s  200.00 iters/s
+
+running (12.0s), 599/600 VUs, 1126 complete and 0 interrupted iterations
+post   [ 100% ] 599/600 VUs  12.0s/12s  200.00 iters/s
+
+running (13.0s), 505/600 VUs, 1220 complete and 0 interrupted iterations
+post ↓ [ 100% ] 598/600 VUs  12s  200.00 iters/s
+
+running (14.0s), 411/600 VUs, 1314 complete and 0 interrupted iterations
+post ↓ [ 100% ] 598/600 VUs  12s  200.00 iters/s
+
+running (15.0s), 316/600 VUs, 1409 complete and 0 interrupted iterations
+post ↓ [ 100% ] 598/600 VUs  12s  200.00 iters/s
+
+running (16.0s), 217/600 VUs, 1508 complete and 0 interrupted iterations
+post ↓ [ 100% ] 598/600 VUs  12s  200.00 iters/s
+
+running (17.0s), 126/600 VUs, 1599 complete and 0 interrupted iterations
+post ↓ [ 100% ] 598/600 VUs  12s  200.00 iters/s
+
+running (18.0s), 031/600 VUs, 1694 complete and 0 interrupted iterations
+post ↓ [ 100% ] 598/600 VUs  12s  200.00 iters/s
+
+running (18.3s), 000/600 VUs, 1725 complete and 0 interrupted iterations
+post ✓ [ 100% ] 000/600 VUs  12s  200.00 iters/s
