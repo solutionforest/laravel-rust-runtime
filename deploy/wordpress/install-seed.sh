@@ -26,4 +26,10 @@ fi
 wp option update permalink_structure '/%postname%/' --allow-root >/dev/null
 wp rewrite flush --allow-root >/dev/null 2>&1 || true
 wp eval-file /usr/local/share/wordpress-seed.php --allow-root
+
+cat > /var/www/html/bench-ping.php <<'PHP'
+<?php
+header('Content-Type: application/json');
+echo '{"ok":true}';
+PHP
 chown -R www-data:www-data /var/www/html || true

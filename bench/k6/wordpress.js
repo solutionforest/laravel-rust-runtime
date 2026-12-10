@@ -1,5 +1,6 @@
 import http from 'k6/http';
 import { check } from 'k6';
+import { Counter } from 'k6/metrics';
 
 const BASE = __ENV.BASE_URL;
 const SCENARIO = __ENV.SCENARIO || 'home';
@@ -7,6 +8,8 @@ const RATE = Number(__ENV.RATE || 10);
 const DURATION = __ENV.DURATION || '12s';
 const STATIC_PATH = __ENV.STATIC_PATH || '/wp-includes/css/dashicons.min.css';
 const WORDS = (__ENV.WORDS || 'alpha,beta,gamma,delta,epsilon').split(',');
+
+const timeouts = new Counter('wp_timeouts');
 
 export const options = {
   summaryTrendStats: ['avg', 'min', 'max', 'p(50)', 'p(95)', 'p(99)'],
@@ -16,8 +19,8 @@ export const options = {
       rate: RATE,
       timeUnit: '1s',
       duration: DURATION,
-      preAllocatedVUs: Math.max(10, Math.ceil(RATE / 5)),
-      maxVUs: Math.max(60, Math.ceil(RATE * 3)),
+      preAllocatedVUs: Math.max(50, Math.ceil(RATE / 50)),
+      maxVUs: Math.max(500, Math.ceil(RATE / 5)),
     },
   },
 };
@@ -53,6 +56,8 @@ function pathForScenario(data) {
   switch (SCENARIO) {
     case 'static':
       return { path: STATIC_PATH, headers: {} };
+    case 'php':
+      return { path: '/bench-ping.php', headers: {} };
     case 'home':
       return { path: '/', headers: {} };
     case 'post':
@@ -85,6 +90,10 @@ export default function (data) {
   });
 
   check(response, { [`${SCENARIO} status is 200`]: (r) => r.status === 200 });
+
+  if (response.status === 0 || (response.error && String(response.error).toLowerCase().includes('timeout'))) {
+    timeouts.add(1);
+  }
 }
 
 export function handleSummary(data) {
