@@ -1,0 +1,73 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /Users/alan/multica_workspaces_desktop-api.multica.ai/ah-lam-f29a-58574e2856a9/ahl-718-672cb71ca566/workdir/laravel-rust-poc/bench/k6/wordpress.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 1000 max VUs, 42s max duration (incl. graceful stop):
+              * api: 5000.00 iterations/s for 12s (maxVUs: 100-1000, gracefulStop: 30s)
+
+time="2026-12-10T18:24:25+08:00" level=warning msg="Insufficient VUs, reached 1000 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=api
+
+running (01.0s), 1000/1000 VUs, 155 complete and 0 interrupted iterations
+api    [   8% ] 1000/1000 VUs  01.0s/12s  5000.00 iters/s
+
+running (02.0s), 1000/1000 VUs, 315 complete and 0 interrupted iterations
+api    [  17% ] 1000/1000 VUs  02.0s/12s  5000.00 iters/s
+
+running (03.0s), 1000/1000 VUs, 472 complete and 0 interrupted iterations
+api    [  25% ] 1000/1000 VUs  03.0s/12s  5000.00 iters/s
+
+running (04.0s), 1000/1000 VUs, 631 complete and 0 interrupted iterations
+api    [  33% ] 1000/1000 VUs  04.0s/12s  5000.00 iters/s
+
+running (05.0s), 0999/1000 VUs, 788 complete and 0 interrupted iterations
+api    [  42% ] 0999/1000 VUs  05.0s/12s  5000.00 iters/s
+
+running (06.0s), 1000/1000 VUs, 952 complete and 0 interrupted iterations
+api    [  50% ] 1000/1000 VUs  06.0s/12s  5000.00 iters/s
+
+running (07.0s), 1000/1000 VUs, 1107 complete and 0 interrupted iterations
+api    [  58% ] 1000/1000 VUs  07.0s/12s  5000.00 iters/s
+
+running (08.0s), 1000/1000 VUs, 1263 complete and 0 interrupted iterations
+api    [  67% ] 1000/1000 VUs  08.0s/12s  5000.00 iters/s
+
+running (09.0s), 1000/1000 VUs, 1425 complete and 0 interrupted iterations
+api    [  75% ] 1000/1000 VUs  09.0s/12s  5000.00 iters/s
+
+running (10.0s), 1000/1000 VUs, 1585 complete and 0 interrupted iterations
+api    [  83% ] 1000/1000 VUs  10.0s/12s  5000.00 iters/s
+
+running (11.0s), 1000/1000 VUs, 1742 complete and 0 interrupted iterations
+api    [  92% ] 1000/1000 VUs  11.0s/12s  5000.00 iters/s
+
+running (12.0s), 1000/1000 VUs, 1902 complete and 0 interrupted iterations
+api    [ 100% ] 1000/1000 VUs  12.0s/12s  5000.00 iters/s
+
+running (13.0s), 0846/1000 VUs, 2060 complete and 0 interrupted iterations
+api  ↓ [ 100% ] 1000/1000 VUs  12s  5000.00 iters/s
+
+running (14.0s), 0702/1000 VUs, 2204 complete and 0 interrupted iterations
+api  ↓ [ 100% ] 1000/1000 VUs  12s  5000.00 iters/s
+
+running (15.0s), 0552/1000 VUs, 2354 complete and 0 interrupted iterations
+api  ↓ [ 100% ] 1000/1000 VUs  12s  5000.00 iters/s
+
+running (16.0s), 0386/1000 VUs, 2520 complete and 0 interrupted iterations
+api  ↓ [ 100% ] 1000/1000 VUs  12s  5000.00 iters/s
+
+running (17.0s), 0227/1000 VUs, 2679 complete and 0 interrupted iterations
+api  ↓ [ 100% ] 1000/1000 VUs  12s  5000.00 iters/s
+
+running (18.0s), 0070/1000 VUs, 2836 complete and 0 interrupted iterations
+api  ↓ [ 100% ] 1000/1000 VUs  12s  5000.00 iters/s
+
+running (18.4s), 0000/1000 VUs, 2906 complete and 0 interrupted iterations
+api  ✓ [ 100% ] 0000/1000 VUs  12s  5000.00 iters/s

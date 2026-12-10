@@ -339,6 +339,52 @@ bottleneck, not the HTTP entry.
 - `wp-admin` was not saturated at 20 rps (p95 ~20–22 ms).
 - No page-cache plugin was installed, so these numbers reflect real PHP/DB work.
 
+#### Large stress: 1k–20k offered rps
+
+`./bench/run-wordpress-stress.sh` reuses the same W-A/W-B stacks and thresholds. `static` is
+served by the HTTP entry only (Nginx vs Rust); `php` is a trivial `/bench-ping.php` (FastCGI +
+PHP, no WordPress boot); `home`/`api` are full WordPress. Sustainable = achieved ≥ 99% of
+offered, p95 ≤ 200 ms, errors < 1%.
+
+| scenario | offered/s | W-A achieved/s | W-A p95 | W-B achieved/s | W-B p95 | k6 CPU (A/B) |
+|---|---:|---:|---:|---:|---:|---:|
+| static CSS | 1k / 5k | 1000 / 5000 | 0.7 / 0.2 ms | 1000 / 5000 | 0.8 / 0.2 ms | 47/51%, 62/65% |
+| static CSS | 10k | 9996 | 0.2 ms | 9936 (525 dropped) | **26.0 ms** | 127/126% |
+| static CSS | 20k | 4890 (74k dropped) | 552 ms | 7977 (116k dropped) | 768 ms | **297/293%** |
+| `/bench-ping.php` | 5k | 5000 | 0.3 ms | 5000 | 0.3 ms | 65/72% |
+| WordPress home | 100 | 100 | 27.7 ms | 100 | 24.7 ms | 14/11% |
+| WordPress home | 500 / 1k / 5k | 95 / 94 / 100 | 5.7 / 5.5 / 10.1 s | 101 / 101 / 102 | 5.2 / 5.2 / 10.0 s | 34–116% |
+| REST API | 100 | 100 | 16.9 ms | 100 | 18.8 ms | 12/14% |
+| REST API | 500 / 1k / 5k | 162 / 158 / 158 | 3.2 / 3.3 / 6.5 s | 162 / 157 / 155 | 3.1 / 3.3 / 6.6 s | 44–115% |
+
+Resource peaks (full table in `bench/results/wordpress-stress/summary.md`): static 10k —
+Nginx 36.6% CPU / 11.5 MiB vs **Rust 52.8% (its 0.5 CPU cap)** / 21.3 MiB; light PHP 5k —
+FPM only ~23–30% CPU; WordPress home 500 — FPM ~209–211% (2 CPU cap), MySQL ~18–20%, entry
+<5%; API 500 — FPM at the same cap, MySQL ~20%.
+
+**Interpretation**
+
+- **20k offered is not demonstrated on this host.** k6 is co-located: at 20k it peaked at
+  ~293–297% CPU and ~1.2 GiB RSS with 74k/116k dropped iterations, while both entries were also
+  at their 0.5 CPU cap. The achieved ~4.9k/8.0k rps is a load-generator + entry limit, not a
+  clean 20k server measurement. 10k static is the highest clean point: Nginx sustains ~10k at
+  0.2 ms p95 (36.6% CPU), while **Rust hits its 0.5 CPU cap at 10k** (52.8% CPU, 26 ms p95,
+  525 dropped) — the only place the Rust entry is measurably worse than Nginx.
+- **FastCGI itself is not the limit**: the trivial PHP endpoint sustains 5k rps on both stacks
+  (p95 0.3 ms; FPM ~23–30%, entry ~25%). The limit for real WordPress is FPM CPU.
+- **WordPress home/API are FPM-bound at ~100 rps** (FPM pinned at ~210% = the 2 CPU cap; MySQL
+  only ~17–20%; HTTP entry <7%). Both entries are effectively equal (home p95 27.7 vs 24.7 ms
+  at 100; API 16.9 vs 18.8 ms), so there is **no evidence Rust is faster on dynamic WordPress**
+  with the same FPM quota. The earlier 200-offered ~96–98 rps observation is reproduced.
+- k6 network per 10k static run was ~330 MB received / 14 MB sent; raw `data_received`/
+  `data_sent`, CPU/RSS and per-layer peaks are in the result JSON.
+
+```bash
+./bench/run-wordpress-stress.sh          # W-A then W-B
+./bench/run-wordpress-stress.sh a        # one stack
+WP_STRESS_DURATION=12s ./bench/run-wordpress-stress.sh
+```
+
 ### Bundle, external env, writable storage
 
 `bootstrap/app.php` in the demo honours two supervisor-provided variables:

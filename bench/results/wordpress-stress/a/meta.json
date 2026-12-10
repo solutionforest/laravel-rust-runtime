@@ -1,0 +1,6 @@
+{
+  "stack": "a",
+  "project": "wpbench-a",
+  "port": 18091,
+  "static_path": "/wp-content/themes/twentytwentyfive/style.css"
+}

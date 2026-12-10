@@ -1,0 +1,82 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /Users/alan/multica_workspaces_desktop-api.multica.ai/ah-lam-f29a-58574e2856a9/ahl-718-672cb71ca566/workdir/laravel-rust-poc/bench/k6/wordpress.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 1000 max VUs, 42s max duration (incl. graceful stop):
+              * home: 5000.00 iterations/s for 12s (maxVUs: 100-1000, gracefulStop: 30s)
+
+time="2026-12-10T18:30:35+08:00" level=warning msg="Insufficient VUs, reached 1000 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=home
+
+running (01.0s), 1000/1000 VUs, 107 complete and 0 interrupted iterations
+home   [   8% ] 1000/1000 VUs  01.0s/12s  5000.00 iters/s
+
+running (02.0s), 1000/1000 VUs, 208 complete and 0 interrupted iterations
+home   [  17% ] 1000/1000 VUs  02.0s/12s  5000.00 iters/s
+
+running (03.0s), 1000/1000 VUs, 312 complete and 0 interrupted iterations
+home   [  25% ] 1000/1000 VUs  03.0s/12s  5000.00 iters/s
+
+running (04.0s), 1000/1000 VUs, 414 complete and 0 interrupted iterations
+home   [  33% ] 1000/1000 VUs  04.0s/12s  5000.00 iters/s
+
+running (05.0s), 1000/1000 VUs, 515 complete and 0 interrupted iterations
+home   [  42% ] 1000/1000 VUs  05.0s/12s  5000.00 iters/s
+
+running (06.0s), 1000/1000 VUs, 618 complete and 0 interrupted iterations
+home   [  50% ] 1000/1000 VUs  06.0s/12s  5000.00 iters/s
+
+running (07.0s), 1000/1000 VUs, 722 complete and 0 interrupted iterations
+home   [  58% ] 1000/1000 VUs  07.0s/12s  5000.00 iters/s
+
+running (08.0s), 1000/1000 VUs, 825 complete and 0 interrupted iterations
+home   [  67% ] 1000/1000 VUs  08.0s/12s  5000.00 iters/s
+
+running (09.0s), 1000/1000 VUs, 929 complete and 0 interrupted iterations
+home   [  75% ] 1000/1000 VUs  09.0s/12s  5000.00 iters/s
+
+running (10.0s), 1000/1000 VUs, 1031 complete and 0 interrupted iterations
+home   [  83% ] 1000/1000 VUs  10.0s/12s  5000.00 iters/s
+
+running (11.0s), 1000/1000 VUs, 1130 complete and 0 interrupted iterations
+home   [  92% ] 1000/1000 VUs  11.0s/12s  5000.00 iters/s
+
+running (12.0s), 1000/1000 VUs, 1228 complete and 0 interrupted iterations
+home   [ 100% ] 1000/1000 VUs  12.0s/12s  5000.00 iters/s
+
+running (13.0s), 0900/1000 VUs, 1328 complete and 0 interrupted iterations
+home ↓ [ 100% ] 1000/1000 VUs  12s  5000.00 iters/s
+
+running (14.0s), 0804/1000 VUs, 1424 complete and 0 interrupted iterations
+home ↓ [ 100% ] 1000/1000 VUs  12s  5000.00 iters/s
+
+running (15.0s), 0706/1000 VUs, 1522 complete and 0 interrupted iterations
+home ↓ [ 100% ] 1000/1000 VUs  12s  5000.00 iters/s
+
+running (16.0s), 0607/1000 VUs, 1621 complete and 0 interrupted iterations
+home ↓ [ 100% ] 1000/1000 VUs  12s  5000.00 iters/s
+
+running (17.0s), 0501/1000 VUs, 1727 complete and 0 interrupted iterations
+home ↓ [ 100% ] 1000/1000 VUs  12s  5000.00 iters/s
+
+running (18.0s), 0399/1000 VUs, 1829 complete and 0 interrupted iterations
+home ↓ [ 100% ] 1000/1000 VUs  12s  5000.00 iters/s
+
+running (19.0s), 0298/1000 VUs, 1930 complete and 0 interrupted iterations
+home ↓ [ 100% ] 1000/1000 VUs  12s  5000.00 iters/s
+
+running (20.0s), 0195/1000 VUs, 2033 complete and 0 interrupted iterations
+home ↓ [ 100% ] 1000/1000 VUs  12s  5000.00 iters/s
+
+running (21.0s), 0093/1000 VUs, 2135 complete and 0 interrupted iterations
+home ↓ [ 100% ] 1000/1000 VUs  12s  5000.00 iters/s
+
+running (21.9s), 0000/1000 VUs, 2228 complete and 0 interrupted iterations
+home ✓ [ 100% ] 0000/1000 VUs  12s  5000.00 iters/s

@@ -1,0 +1,118 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /Users/alan/multica_workspaces_desktop-api.multica.ai/ah-lam-f29a-58574e2856a9/ahl-718-672cb71ca566/workdir/laravel-rust-poc/bench/k6/wordpress.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 4000 max VUs, 42s max duration (incl. graceful stop):
+              * static: 20000.00 iterations/s for 12s (maxVUs: 400-4000, gracefulStop: 30s)
+
+
+running (01.0s), 0886/1690 VUs, 13147 complete and 0 interrupted iterations
+static   [   8% ] 0886/1690 VUs  01.0s/12s  20000.00 iters/s
+
+running (02.0s), 2776/3629 VUs, 24232 complete and 0 interrupted iterations
+static   [  17% ] 2776/3629 VUs  02.0s/12s  20000.00 iters/s
+time="2026-12-10T18:20:47+08:00" level=warning msg="Insufficient VUs, reached 4000 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=static
+
+running (03.0s), 3939/4000 VUs, 37213 complete and 0 interrupted iterations
+static   [  25% ] 3939/4000 VUs  03.0s/12s  20000.00 iters/s
+
+running (04.0s), 2667/4000 VUs, 51462 complete and 0 interrupted iterations
+static   [  33% ] 2667/4000 VUs  04.0s/12s  20000.00 iters/s
+
+running (05.0s), 3865/4000 VUs, 64582 complete and 0 interrupted iterations
+static   [  42% ] 3865/4000 VUs  05.0s/12s  20000.00 iters/s
+
+running (06.0s), 3472/4000 VUs, 79163 complete and 0 interrupted iterations
+static   [  50% ] 3471/4000 VUs  06.0s/12s  20000.00 iters/s
+
+running (07.0s), 3905/4000 VUs, 91942 complete and 0 interrupted iterations
+static   [  58% ] 3905/4000 VUs  07.0s/12s  20000.00 iters/s
+
+running (08.0s), 3768/4000 VUs, 105588 complete and 0 interrupted iterations
+static   [  67% ] 3768/4000 VUs  08.0s/12s  20000.00 iters/s
+
+running (09.0s), 3439/4000 VUs, 120401 complete and 0 interrupted iterations
+static   [  75% ] 3439/4000 VUs  09.0s/12s  20000.00 iters/s
+
+running (10.0s), 3216/4000 VUs, 134515 complete and 0 interrupted iterations
+static   [  83% ] 3216/4000 VUs  10.0s/12s  20000.00 iters/s
+
+running (11.0s), 3361/4000 VUs, 149117 complete and 0 interrupted iterations
+static   [  92% ] 3362/4000 VUs  11.0s/12s  20000.00 iters/s
+
+running (12.0s), 3605/4000 VUs, 161863 complete and 0 interrupted iterations
+static   [ 100% ] 3605/4000 VUs  12.0s/12s  20000.00 iters/s
+
+running (13.0s), 0033/4000 VUs, 165730 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (14.0s), 0024/4000 VUs, 165739 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (15.0s), 0015/4000 VUs, 165748 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (16.0s), 0015/4000 VUs, 165748 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (17.0s), 0009/4000 VUs, 165754 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (18.0s), 0008/4000 VUs, 165755 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (19.0s), 0008/4000 VUs, 165755 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (20.0s), 0008/4000 VUs, 165755 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (21.0s), 0008/4000 VUs, 165755 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (22.0s), 0007/4000 VUs, 165756 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (23.0s), 0007/4000 VUs, 165756 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (24.0s), 0006/4000 VUs, 165757 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (25.0s), 0006/4000 VUs, 165757 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (26.0s), 0005/4000 VUs, 165758 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (27.0s), 0004/4000 VUs, 165759 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (28.0s), 0004/4000 VUs, 165759 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (29.0s), 0004/4000 VUs, 165759 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (30.0s), 0003/4000 VUs, 165760 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (31.0s), 0003/4000 VUs, 165760 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (32.0s), 0003/4000 VUs, 165760 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (33.0s), 0003/4000 VUs, 165760 complete and 0 interrupted iterations
+static ↓ [ 100% ] 2898/4000 VUs  12s  20000.00 iters/s
+
+running (33.9s), 0000/4000 VUs, 165763 complete and 0 interrupted iterations
+static ✓ [ 100% ] 0000/4000 VUs  12s  20000.00 iters/s

@@ -1,0 +1,33 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /Users/alan/multica_workspaces_desktop-api.multica.ai/ah-lam-f29a-58574e2856a9/ahl-718-672cb71ca566/workdir/laravel-rust-poc/bench/k6/wordpress.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 500 max VUs, 35s max duration (incl. graceful stop):
+              * php: 50.00 iterations/s for 5s (maxVUs: 50-500, gracefulStop: 30s)
+
+
+running (01.0s), 000/050 VUs, 50 complete and 0 interrupted iterations
+php    [  20% ] 000/050 VUs  1.0s/5s  50.00 iters/s
+
+running (02.0s), 000/050 VUs, 100 complete and 0 interrupted iterations
+php    [  40% ] 000/050 VUs  2.0s/5s  50.00 iters/s
+
+running (03.0s), 000/050 VUs, 150 complete and 0 interrupted iterations
+php    [  60% ] 000/050 VUs  3.0s/5s  50.00 iters/s
+
+running (04.0s), 000/050 VUs, 200 complete and 0 interrupted iterations
+php    [  80% ] 000/050 VUs  4.0s/5s  50.00 iters/s
+
+running (05.0s), 000/050 VUs, 250 complete and 0 interrupted iterations
+php    [ 100% ] 000/050 VUs  5.0s/5s  50.00 iters/s
+
+running (05.0s), 000/050 VUs, 250 complete and 0 interrupted iterations
+php  ✓ [ 100% ] 000/050 VUs  5s  50.00 iters/s

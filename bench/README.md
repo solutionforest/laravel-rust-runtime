@@ -84,3 +84,17 @@ nginx/FPM split. The runner installs WordPress and seeds 200 posts, 5 comments e
 categories with wp-cli, then runs the six k6 scenarios at 10/50/100/200 rps (admin 5/10/20).
 Outputs: `bench/results/wordpress/<stack>/<scenario>/run-*.json`,
 `env.txt`, raw k6 logs, and `bench/results/wordpress/summary.md`.
+
+## Large stress (1k–20k offered rps)
+
+```bash
+./bench/run-wordpress-stress.sh           # static 1k/5k/10k/20k + php/home/api 100/500/1k/5k
+./bench/run-wordpress-stress.sh a         # one stack
+WP_STRESS_DURATION=12s ./bench/run-wordpress-stress.sh
+```
+
+`bench/wordpress-stress.py` seeds the same data, runs the scenarios, and records achieved rps,
+p50/p95/p99, errors, timeouts, dropped iterations, k6 host CPU/RSS, k6 data sent/received and
+per-container CPU/RAM. `bench/analyze-wordpress-stress.py` applies the sustainability threshold
+(≥99% of offered, p95 ≤200 ms, errors <1%) and identifies the first bottleneck. Note k6 runs on
+the same host, so 20k static is load-generator limited (reported explicitly).
