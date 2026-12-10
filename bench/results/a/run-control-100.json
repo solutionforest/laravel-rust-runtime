@@ -4,19 +4,19 @@
   "duration": "15s",
   "k6": {
     "http_req_duration": {
-      "p50": 4812.668,
-      "p95": 5889.9744,
-      "p99": 5994.70844,
-      "avg": 3999.9364912751657,
+      "p50": 4370.775,
+      "p95": 6050.0894,
+      "p99": 6113.8362,
+      "avg": 3890.414481241909,
       "count": null
     },
     "http_reqs": {
-      "count": 745,
-      "rate": 35.671397954903696
+      "count": 773,
+      "rate": 36.926245914466776
     },
     "http_req_failed_rate": 0,
-    "dropped_iterations": 755,
-    "iterations": 745,
+    "dropped_iterations": 728,
+    "iterations": 773,
     "resize_accepted": null,
     "resize_rejected": null,
     "resize_dispatch_ms": {

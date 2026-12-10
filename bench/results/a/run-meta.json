@@ -1,8 +1,8 @@
 {
   "stack": "a",
   "base_url": "http://127.0.0.1:18081",
-  "started_at": "2026-12-09T16:16:29.015652Z",
-  "finished_at": "2026-12-09T16:19:43.359947Z",
+  "started_at": "2026-12-10T02:21:16.502094Z",
+  "finished_at": "2026-12-10T02:24:30.202901Z",
   "k6": "k6 v2.4.0 (commit/devel, go1.27.4, darwin/arm64)",
   "control_rates": [
     25.0,
