@@ -3,7 +3,7 @@ name = "laravel-runtime-supervisor"
 version = "0.1.0"
 edition = "2021"
 description = "Rust supervisor that runs a Laravel ZIP as Web + Queue + Schedule from one command"
-license = "MIT"
+license = "Apache-2.0"
 default-run = "laravel-runtime-supervisor"
 
 [features]
