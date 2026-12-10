@@ -7,7 +7,6 @@ mod web;
 
 use std::fs;
 use std::net::SocketAddr;
-use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -78,6 +77,74 @@ async fn wait_for_signal() {
         _ = terminate.recv() => {}
         _ = interrupt.recv() => {}
     }
+}
+
+async fn start_web(
+    cfg: Arc<Config>,
+    release: Arc<ReleaseInfo>,
+    registry: Arc<Registry>,
+    shutdown: Arc<AtomicBool>,
+) -> Result<tokio::task::JoinHandle<std::io::Result<()>>> {
+    let addr: SocketAddr = cfg
+        .http_listen
+        .parse()
+        .with_context(|| format!("invalid HTTP_LISTEN {}", cfg.http_listen))?;
+    let tcp_listener = tokio::net::TcpListener::bind(addr)
+        .await
+        .with_context(|| format!("binding HTTP listener {addr}"))?;
+
+    // A new PHP worker records the resolved mode after boot.
+    let _ = fs::remove_file(cfg.web_mode_file());
+    let socket_path = cfg.socket_path();
+    if socket_path.exists() {
+        fs::remove_file(&socket_path)
+            .with_context(|| format!("removing stale unix socket {}", socket_path.display()))?;
+    }
+    let listener = UnixListener::bind(&socket_path)
+        .with_context(|| format!("binding unix socket {}", socket_path.display()))?;
+    log(format!("web: ipc socket {}", socket_path.display()));
+    let pool = Arc::new(web::WorkerPool::new());
+
+    tokio::spawn(accept_loop(listener, pool.clone(), shutdown.clone()));
+    for index in 0..cfg.web_workers {
+        tokio::spawn(supervise::run_service(
+            format!("web-{}", index + 1),
+            cfg.clone(),
+            release.clone(),
+            registry.clone(),
+            shutdown.clone(),
+            supervise::web_command,
+        ));
+    }
+
+    let health = web::Health {
+        status: "ok",
+        release: release.digest.clone(),
+        release_reused: release.reused,
+        target_arch: std::env::consts::ARCH.to_string(),
+        php: cfg.expected_php.clone(),
+        queue_connection: cfg.queue_connection.clone(),
+        queue_name: cfg
+            .queue_pools
+            .iter()
+            .map(|group| group.name.as_str())
+            .collect::<Vec<_>>()
+            .join(","),
+        schedule_enabled: cfg.schedule_enabled,
+        web_max_requests: cfg.web_max_requests,
+        web_mode: cfg.web_mode.clone(),
+    };
+    let app = web::router(web::WebState {
+        pool,
+        public_dir: release.public_dir.clone(),
+        mode_file: cfg.web_mode_file(),
+        next_id: Arc::new(AtomicU64::new(1)),
+        health,
+    });
+    log(format!("http: listening on http://{addr}"));
+    Ok(tokio::spawn(
+        async move { axum::serve(tcp_listener, app).await },
+    ))
 }
 
 #[tokio::main]
@@ -155,38 +222,30 @@ async fn main() -> Result<()> {
         release.root.display()
     ));
 
+    if cfg.web_workers > 0 && !release.bridge.is_file() {
+        bail!("bundle is missing required file: bridge/web-worker.php");
+    }
+
     if cfg.run_migrations {
         supervise::run_migrations(&cfg, &release).await?;
     }
 
-    // The PHP worker rewrites this after boot; drop a value left by a previous run
-    // so /healthz never reports a stale mode.
-    let _ = fs::remove_file(cfg.web_mode_file());
-
-    let socket_path = cfg.socket_path();
-    if Path::new(&socket_path).exists() {
-        let _ = fs::remove_file(&socket_path);
-    }
-    let listener = UnixListener::bind(&socket_path)
-        .with_context(|| format!("binding unix socket {}", socket_path.display()))?;
-    log(format!("web: ipc socket {}", socket_path.display()));
-
     let shutdown = Arc::new(AtomicBool::new(false));
     let registry = Arc::new(Registry::new());
-    let pool = Arc::new(web::WorkerPool::new());
-
-    tokio::spawn(accept_loop(listener, pool.clone(), shutdown.clone()));
-
-    for index in 0..cfg.web_workers {
-        tokio::spawn(supervise::run_service(
-            format!("web-{}", index + 1),
-            cfg.clone(),
-            release.clone(),
-            registry.clone(),
-            shutdown.clone(),
-            supervise::web_command,
-        ));
-    }
+    let server = if cfg.web_workers > 0 {
+        Some(
+            start_web(
+                cfg.clone(),
+                release.clone(),
+                registry.clone(),
+                shutdown.clone(),
+            )
+            .await?,
+        )
+    } else {
+        log("web: disabled");
+        None
+    };
 
     for (group_index, group) in cfg.queue_pools.iter().enumerate() {
         log(format!(
@@ -215,42 +274,6 @@ async fn main() -> Result<()> {
         ));
     }
 
-    let health = web::Health {
-        status: "ok",
-        release: release.digest.clone(),
-        release_reused: release.reused,
-        target_arch: std::env::consts::ARCH.to_string(),
-        php: cfg.expected_php.clone(),
-        queue_connection: cfg.queue_connection.clone(),
-        queue_name: cfg
-            .queue_pools
-            .iter()
-            .map(|group| group.name.as_str())
-            .collect::<Vec<_>>()
-            .join(","),
-        schedule_enabled: cfg.schedule_enabled,
-        web_max_requests: cfg.web_max_requests,
-        web_mode: cfg.web_mode.clone(),
-    };
-
-    let state = web::WebState {
-        pool,
-        public_dir: release.public_dir.clone(),
-        mode_file: cfg.web_mode_file(),
-        next_id: Arc::new(AtomicU64::new(1)),
-        health,
-    };
-
-    let addr: SocketAddr = cfg
-        .http_listen
-        .parse()
-        .with_context(|| format!("invalid HTTP_LISTEN {}", cfg.http_listen))?;
-    let tcp_listener = tokio::net::TcpListener::bind(addr).await?;
-    log(format!("http: listening on http://{addr}"));
-
-    let app = web::router(state);
-    let server = tokio::spawn(async move { axum::serve(tcp_listener, app).await });
-
     wait_for_signal().await;
     log("received shutdown signal, draining children");
 
@@ -259,8 +282,10 @@ async fn main() -> Result<()> {
     sleep(Duration::from_secs(3)).await;
     registry.signal_all(libc::SIGKILL);
 
-    server.abort();
-    let _ = fs::remove_file(&socket_path);
+    if let Some(server) = server {
+        server.abort();
+        let _ = fs::remove_file(cfg.socket_path());
+    }
     log("supervisor stopped");
 
     Ok(())

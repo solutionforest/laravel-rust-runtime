@@ -103,8 +103,7 @@ impl Config {
         };
         let web_workers = env_or("WEB_WORKERS", "1")
             .parse::<usize>()
-            .context("WEB_WORKERS must be an integer")?
-            .max(1);
+            .context("WEB_WORKERS must be a non-negative integer")?;
         let web_max_requests = env_or("WEB_MAX_REQUESTS", "500")
             .parse::<usize>()
             .context("WEB_MAX_REQUESTS must be a non-negative integer")?;
@@ -160,7 +159,7 @@ impl Config {
             web_workers,
             web_max_requests,
             schedule_enabled: env_bool("SCHEDULE_ENABLED", true),
-            run_migrations: env_bool("RUN_MIGRATIONS", true),
+            run_migrations: env_bool("RUN_MIGRATIONS", false),
             expected_php: env_or("EXPECTED_PHP_VERSION", "8.3.32"),
         })
     }
