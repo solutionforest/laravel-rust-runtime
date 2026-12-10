@@ -255,7 +255,7 @@ def server_metrics(export):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--stack", required=True, choices=["a", "b"])
+    parser.add_argument("--stack", required=True)
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--control-rates", default="25,100,300")

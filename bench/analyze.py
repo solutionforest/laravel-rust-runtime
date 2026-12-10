@@ -1,9 +1,21 @@
 #!/usr/bin/env python3
-"""Combine stack A/B raw benchmark results into Markdown + JSON aggregates."""
+"""Combine stack A/B/C raw benchmark results into Markdown + JSON aggregates.
+
+A = Nginx + PHP-FPM, B = Rust supervisor + warm PHP CLI workers,
+C = FrankenPHP + Laravel Octane.
+"""
 
 import argparse
 import json
 from pathlib import Path
+
+STACKS = [
+    ("a", "A: Nginx + PHP-FPM"),
+    ("b", "B: Rust + warm PHP"),
+    ("c", "C: FrankenPHP + Octane"),
+]
+STACK_IDS = [stack for stack, _ in STACKS]
+LABEL = dict(STACKS)
 
 
 def load_runs(results_dir, stack, kind):
@@ -29,6 +41,10 @@ def ok(value):
     return "-" if value is None else f"{value}"
 
 
+def active_stacks(results):
+    return [stack for stack in STACK_IDS if (results / stack).is_dir()]
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--results", default="bench/results")
@@ -36,69 +52,70 @@ def main():
     args = parser.parse_args()
 
     results = Path(args.results)
-    control = {stack: load_runs(results, stack, "control") for stack in ("a", "b")}
-    resize = {stack: load_runs(results, stack, "resize") for stack in ("a", "b")}
+    stacks = active_stacks(results)
+
+    control = {stack: load_runs(results, stack, "control") for stack in stacks}
+    resize = {stack: load_runs(results, stack, "resize") for stack in stacks}
 
     lines = []
-    lines.append("# Laravel queue A/B benchmark — stack A (Nginx + PHP-FPM) vs stack B (Rust supervisor + warm PHP)\n")
+    lines.append("# Laravel web-runtime comparison — Nginx/PHP-FPM vs Rust+PHP vs FrankenPHP/Octane\n")
     lines.append(
-        "Both stacks run the same Laravel source, `ResizeImageJob`, fixed JPEG samples, "
-        "Redis queue, MySQL, 2 native `queue:work` workers, and the same static-php-cli "
-        "**8.3.32** build (GD 2.1.0, libjpeg 6b). Stack A web = PHP-FPM with 8 children; "
-        "stack B web = 8 warm PHP CLI workers behind the Rust HTTP bridge. Measured on the "
-        "same host; stacks run one at a time with isolated MySQL/Redis/volumes.\n"
+        "All stacks run the same Laravel source, `ResizeImageJob`, fixed JPEG samples, "
+        "Redis queue, MySQL, 8 web workers and 2 native `queue:work` workers, with "
+        "isolated databases/caches and matching per-tier CPU/RAM caps. Stack A uses the "
+        "static-php-cli 8.3.32 CLI build behind PHP-FPM, B uses the same static PHP CLI "
+        "behind the Rust IPC bridge, C uses FrankenPHP's own PHP 8.3 (ZTS) + Laravel "
+        "Octane. Execution-mode and PHP/GD differences are recorded in each stack's "
+        "`env.txt`.\n"
     )
 
     # --- HTTP control ---
-    lines.append("## 1. HTTP control (`POST /api/echo`) — k6 constant arrival rate\n")
-    lines.append("| rate/s | A p50/p95/p99 ms | A failed % | A dropped | B p50/p95/p99 ms | B failed % | B dropped |")
-    lines.append("|---:|---:|---:|---:|---:|---:|---:|")
-    for rate in sorted(set(control["a"]) | set(control["b"])):
+    lines.append("## 1. HTTP control (`POST /api/echo`) p50/p95/p99 ms\n")
+    header = "| rate/s | " + " | ".join(f"{LABEL[s]} |" for s in stacks)
+    lines.append(header)
+    lines.append("|---:|" + "---:|" * len(stacks))
+    for rate in sorted(set().union(*[set(control[s]) for s in stacks])):
         row = [f"{rate:g}"]
-        for stack in ("a", "b"):
+        for stack in stacks:
             run = control[stack].get(rate)
             if not run:
-                row += ["-", "-", "-"]
+                row.append("-")
                 continue
             k6 = run["k6"]
-            row.append(pct(k6.get("http_req_duration")))
-            row.append(f"{(k6.get('http_req_failed_rate') or 0) * 100:.2f}")
-            row.append(ok(k6.get("dropped_iterations")))
+            row.append(f"{pct(k6.get('http_req_duration'))} (drop {ok(k6.get('dropped_iterations'))})")
         lines.append("| " + " | ".join(row) + " |")
     lines.append("")
 
-    # --- resize dispatch (k6) ---
-    lines.append("## 2. Resize dispatch latency (`POST /api/jobs/resize`, k6)\n")
-    lines.append("| rate/s | A dispatch p50/p95/p99 ms | A accepted | A dropped | B dispatch p50/p95/p99 ms | B accepted | B dropped |")
-    lines.append("|---:|---:|---:|---:|---:|---:|---:|")
-    for rate in sorted(set(resize["a"]) | set(resize["b"])):
+    # --- resize dispatch ---
+    lines.append("## 2. Resize dispatch (`POST /api/jobs/resize`) p50/p95/p99 ms\n")
+    lines.append(header)
+    lines.append("|---:|" + "---:|" * len(stacks))
+    for rate in sorted(set().union(*[set(resize[s]) for s in stacks])):
         row = [f"{rate:g}"]
-        for stack in ("a", "b"):
+        for stack in stacks:
             run = resize[stack].get(rate)
             if not run:
-                row += ["-", "-", "-"]
+                row.append("-")
                 continue
             k6 = run["k6"]
-            row.append(pct(k6.get("resize_dispatch_ms")))
-            row.append(ok(k6.get("resize_accepted")))
-            row.append(ok(k6.get("dropped_iterations")))
+            row.append(f"{pct(k6.get('resize_dispatch_ms'))} (acc {ok(k6.get('resize_accepted'))}, drop {ok(k6.get('dropped_iterations'))})")
         lines.append("| " + " | ".join(row) + " |")
     lines.append("")
 
-    # --- server-side full table per stack ---
-    lines.append("## 3. Server-side queue metrics (from `resize_jobs` server timestamps)\n")
-    lines.append("queue wait = started − received; resize = GD pipeline; end-to-end = finished − received.\n")
+    # --- server side, one stack per block ---
+    lines.append("## 3. Server-side queue metrics (from `resize_jobs` timestamps)\n")
+    lines.append("queue wait = started − received; resize = GD pipeline; e2e = finished − received.\n")
     lines.append(
-        "| stack | rate/s | server jobs | done/s | fail % | queue p50/p95/p99 ms | resize p50/p95/p99 ms "
-        "| e2e p50/p95/p99 ms | backlog@end | drain s | remaining | k6 dropped |"
+        "| stack | rate/s | jobs | done/s | fail % | queue p50/p95/p99 | resize p50/p95/p99 "
+        "| e2e p50/p95/p99 | backlog@end | drain s | remaining | dropped |"
     )
     lines.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
-    for stack in ("a", "b"):
+    for stack in stacks:
         for rate in sorted(resize[stack]):
             run = resize[stack][rate]
             server = run["server"]
             row = [
-                stack.upper(),
+                LABEL[stack].split(":")[0],
                 f"{rate:g}",
                 ok(server.get("jobs_seen_by_server")),
                 ok(server.get("completed_per_second")),
@@ -114,25 +131,23 @@ def main():
             lines.append("| " + " | ".join(row) + " |")
     lines.append("")
 
-    # --- direct A vs B comparison ---
-    lines.append("## 4. A vs B — completion throughput and end-to-end latency\n")
-    lines.append("| rate/s | A done/s | B done/s | A e2e p95 ms | B e2e p95 ms | A backlog@end | B backlog@end | A dropped | B dropped |")
-    lines.append("|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
-    for rate in sorted(set(resize["a"]) | set(resize["b"])):
+    # --- throughput + e2e comparison ---
+    lines.append("## 4. Completion throughput and end-to-end p95\n")
+    lines.append("| rate/s | " + " | ".join(f"{LABEL[s]} done/s / e2e p95 / backlog@end" for s in stacks) + " |")
+    lines.append("|---:|" + "---:|" * len(stacks))
+    for rate in sorted(set().union(*[set(resize[s]) for s in stacks])):
         row = [f"{rate:g}"]
-        for key in ("completed_per_second",):
-            for stack in ("a", "b"):
-                run = resize[stack].get(rate)
-                row.append(ok(run["server"].get(key)) if run else "-")
-        for stack in ("a", "b"):
+        for stack in stacks:
             run = resize[stack].get(rate)
-            row.append(ok(run["server"].get("total_ms", {}).get("p95")) if run else "-")
-        for stack in ("a", "b"):
-            run = resize[stack].get(rate)
-            row.append(ok(run.get("backlog_at_load_end")) if run else "-")
-        for stack in ("a", "b"):
-            run = resize[stack].get(rate)
-            row.append(ok(run["k6"].get("dropped_iterations")) if run else "-")
+            if not run:
+                row.append("-")
+                continue
+            server = run["server"]
+            row.append(
+                f"{ok(server.get('completed_per_second'))} / "
+                f"{ok(server.get('total_ms', {}).get('p95'))} ms / "
+                f"{ok(run.get('backlog_at_load_end'))}"
+            )
         lines.append("| " + " | ".join(row) + " |")
 
     document = "\n".join(lines) + "\n"

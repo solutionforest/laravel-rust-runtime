@@ -1,0 +1,80 @@
+# Stack C: FrankenPHP + Laravel Octane (8 workers) + 2 native queue:work.
+# Isolated project: own MySQL, Redis, network and volumes. Resource caps match
+# stack A/B so the web runtime and queue tiers are comparable.
+name: bench-c
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: demo-root
+      MYSQL_DATABASE: demo
+      MYSQL_USER: demo
+      MYSQL_PASSWORD: demo
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pdemo-root"]
+      interval: 3s
+      timeout: 4s
+      retries: 40
+    volumes:
+      - mysql-c:/var/lib/mysql
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  frankenphp-c:
+    image: laravel-rust-bench-c:latest
+    build:
+      context: ../..
+      dockerfile: deploy/stack-c/Dockerfile
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT_C:-18083}:8080"
+    environment:
+      APP_ENV_FILE: /config/app.env
+      APP_STORAGE_PATH: /data/storage
+      OCTANE_WORKERS: "8"
+    volumes:
+      - ../../demo.env:/config/app.env:ro
+      - app-data-c:/data
+    cpus: 2.5
+    mem_limit: 1280m
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'exit(@file_get_contents(\"http://127.0.0.1:8080/api/status\") === false ? 1 : 0);'"]
+      interval: 3s
+      timeout: 4s
+      retries: 60
+      start_period: 30s
+
+  queue-c:
+    image: laravel-rust-bench-c:latest
+    build:
+      context: ../..
+      dockerfile: deploy/stack-c/Dockerfile
+    depends_on:
+      frankenphp-c:
+        condition: service_healthy
+    entrypoint: ["/usr/local/bin/worker.sh"]
+    environment:
+      APP_ENV_FILE: /config/app.env
+      APP_STORAGE_PATH: /data/storage
+      QUEUE_SLEEP: "0"
+    volumes:
+      - ../../demo.env:/config/app.env:ro
+      - app-data-c:/data
+    cpus: 1.0
+    mem_limit: 512m
+
+volumes:
+  mysql-c:
+  app-data-c:
