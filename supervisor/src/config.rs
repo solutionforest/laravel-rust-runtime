@@ -1,5 +1,5 @@
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 
@@ -8,7 +8,7 @@ pub struct Config {
     pub app_zip: PathBuf,
     pub php_bin: PathBuf,
     pub state_dir: PathBuf,
-    pub app_env_file: PathBuf,
+    pub app_env_file: Option<PathBuf>,
     pub http_listen: String,
     pub queue_connection: String,
     pub queue_name: String,
@@ -40,7 +40,7 @@ fn env_bool(key: &str, default: bool) -> bool {
 }
 
 impl Config {
-    pub fn from_env() -> Result<Self> {
+    pub fn from_env(embedded_dir: Option<&Path>) -> Result<Self> {
         let queue_tries = env_or("QUEUE_TRIES", "3")
             .parse::<u32>()
             .context("QUEUE_TRIES must be an integer")?;
@@ -58,13 +58,49 @@ impl Config {
             .context("WEB_WORKERS must be an integer")?
             .max(1);
 
+        let (app_zip, php_bin, state_default) = match embedded_dir {
+            Some(directory) => (
+                directory.join("app.zip"),
+                directory.join("php"),
+                directory.to_path_buf(),
+            ),
+            None => (
+                PathBuf::from(env_or("APP_ZIP", "/app/dist/app.zip")),
+                PathBuf::from(env_or("PHP_BIN", "/opt/php/bin/php")),
+                PathBuf::from("/data"),
+            ),
+        };
+        let state_dir = env::var_os("STATE_DIR")
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or(state_default);
+        let app_env_file = env::var_os("APP_ENV_FILE")
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| {
+                embedded_dir
+                    .is_none()
+                    .then(|| PathBuf::from("/config/app.env"))
+            });
+        let default_listen = match env::var("PORT") {
+            Ok(port) => format!("[::]:{port}"),
+            Err(_) => "0.0.0.0:8080".to_string(),
+        };
+
         Ok(Self {
-            app_zip: PathBuf::from(env_or("APP_ZIP", "/app/dist/app.zip")),
-            php_bin: PathBuf::from(env_or("PHP_BIN", "/opt/php/bin/php")),
-            state_dir: PathBuf::from(env_or("STATE_DIR", "/data")),
-            app_env_file: PathBuf::from(env_or("APP_ENV_FILE", "/config/app.env")),
-            http_listen: env_or("HTTP_LISTEN", "0.0.0.0:8080"),
-            queue_connection: env_or("QUEUE_CONNECTION", "redis"),
+            app_zip,
+            php_bin,
+            state_dir,
+            app_env_file,
+            http_listen: env_or("HTTP_LISTEN", &default_listen),
+            queue_connection: env_or(
+                "QUEUE_CONNECTION",
+                if embedded_dir.is_some() {
+                    "database"
+                } else {
+                    "redis"
+                },
+            ),
             queue_name: env_or("QUEUE_NAME", "default"),
             queue_tries,
             queue_timeout,

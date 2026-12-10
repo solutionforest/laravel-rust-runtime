@@ -20,4 +20,7 @@ Artisan::command('demo:heartbeat', function () {
     $this->info(sprintf('demo heartbeat count=%d at=%s', $heartbeat->count, $heartbeat->last_ran_at));
 })->purpose('Record a scheduled heartbeat in the database');
 
-Schedule::command('demo:heartbeat')->everyMinute()->withoutOverlapping();
+$heartbeat = Schedule::command('demo:heartbeat')->everyMinute()->withoutOverlapping();
+if (env('LARAVEL_RUNTIME_EXPECTED_DATABASE') !== null) {
+    $heartbeat->onOneServer();
+}

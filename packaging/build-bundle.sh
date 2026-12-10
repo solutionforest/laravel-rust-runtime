@@ -9,15 +9,23 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BUILD="$ROOT/dist/bundle"
 OUT="$ROOT/dist"
+PHP_BIN=${PHP_BIN:-php}
+COMPOSER=(composer)
+if [[ -n ${COMPOSER_PHAR:-} ]]; then
+  COMPOSER=("$PHP_BIN" "$COMPOSER_PHAR")
+fi
 
 rm -rf "$BUILD"
 mkdir -p "$BUILD" "$OUT"
+ARCHIVE_DIR=$(mktemp -d "$OUT/.archive.XXXXXX")
+trap 'rm -rf -- "$ARCHIVE_DIR"' EXIT
 
 (
   cd "$ROOT/demo-app"
   tar -cf - \
     --exclude vendor \
     --exclude .env \
+    --exclude 'bootstrap/cache/*.php' \
     --exclude database/database.sqlite \
     --exclude 'storage/logs/*' \
     --exclude 'storage/framework/cache/data/*' \
@@ -30,16 +38,21 @@ cp -R "$ROOT/bridge" "$BUILD/bridge"
 
 (
   cd "$BUILD"
-  composer install \
+  "${COMPOSER[@]}" install \
     --no-dev \
     --no-interaction \
     --no-scripts \
     --prefer-dist \
     --optimize-autoloader \
     --ignore-platform-reqs
-  zip -qr "$OUT/app.zip" .
+  if command -v zip >/dev/null; then
+    zip -qr "$ARCHIVE_DIR/app.zip" .
+  else
+    "$PHP_BIN" "$ROOT/packaging/zip-bundle.php" "$ARCHIVE_DIR/app.zip"
+  fi
 )
 
+mv "$ARCHIVE_DIR/app.zip" "$OUT/app.zip"
 SHA=$(sha256sum "$OUT/app.zip" 2>/dev/null | awk '{print $1}' || shasum -a 256 "$OUT/app.zip" | awk '{print $1}')
 echo "$SHA" > "$OUT/app.sha256"
 cp "$ROOT/packaging/manifest.json" "$OUT/manifest.json"
