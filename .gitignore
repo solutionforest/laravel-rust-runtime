@@ -12,3 +12,4 @@
 /supervisor/target/
 **/.DS_Store
 /bench/results/*/raw/*.export.json
+/.smoke.env

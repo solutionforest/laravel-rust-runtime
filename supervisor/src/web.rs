@@ -35,6 +35,7 @@ pub struct Health {
     pub queue_connection: String,
     pub queue_name: String,
     pub schedule_enabled: bool,
+    pub web_max_requests: usize,
 }
 
 /// Warm PHP web worker connections.
@@ -148,6 +149,24 @@ async fn dispatch(State(state): State<WebState>, request: Request<Body>) -> Resp
     }
 
     let headers = collect_headers(request.headers());
+    let client_ip = headers
+        .get("x-forwarded-for")
+        .and_then(|values| values.first())
+        .and_then(|value| value.split(',').next())
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .or_else(|| {
+            headers
+                .get("x-real-ip")
+                .and_then(|values| values.first())
+                .map(|value| value.trim().to_string())
+        });
+    let scheme = headers
+        .get("x-forwarded-proto")
+        .and_then(|values| values.first())
+        .and_then(|value| value.split(',').next())
+        .map(|value| value.trim().to_ascii_lowercase())
+        .filter(|value| value == "http" || value == "https");
 
     let body_bytes = match axum::body::to_bytes(request.into_body(), MAX_BODY_BYTES).await {
         Ok(bytes) => bytes,
@@ -163,6 +182,8 @@ async fn dispatch(State(state): State<WebState>, request: Request<Body>) -> Resp
         uri: path_and_query,
         headers,
         body: BASE64.encode(&body_bytes),
+        client_ip: Some(client_ip.unwrap_or_else(|| "127.0.0.1".to_string())),
+        scheme: Some(scheme.unwrap_or_else(|| "http".to_string())),
     };
 
     match forward(&state, &rpc).await {
@@ -228,6 +249,16 @@ async fn forward(state: &WebState, rpc: &RpcRequest) -> anyhow::Result<RpcRespon
                 response.id,
                 rpc.id
             );
+        }
+
+        if response.retiring {
+            log(format!(
+                "web: PHP worker is retiring after request {} (WEB_MAX_REQUESTS reached)",
+                rpc.id
+            ));
+            // Do not check the connection back in: the worker exits after the
+            // response was written and the supervisor starts a fresh one.
+            return Ok(response);
         }
 
         state.pool.checkin(conn).await;
@@ -351,6 +382,7 @@ mod tests {
                 queue_connection: String::new(),
                 queue_name: String::new(),
                 schedule_enabled: false,
+                web_max_requests: 500,
             },
         }
     }
@@ -363,6 +395,8 @@ mod tests {
             uri: "/".to_string(),
             headers: BTreeMap::new(),
             body: String::new(),
+            client_ip: None,
+            scheme: None,
         }
     }
 
